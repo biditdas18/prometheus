@@ -10,6 +10,65 @@ Learning efficiency: eta_t = capability gained / resources consumed.
 
 Exponential growth is the hypothesis under test, never a target to fake. Negative results are publishable results.
 
+## Status
+
+Pilot stage. No results yet. The runner covers model selection only: difficulty headroom, then a few study, train and evaluate cycles per model. The curriculum controller, acceptance gate, rollback and baseline conditions are not built yet, and nothing here is the pre-registered main experiment.
+
+## Running
+
+One entry point. It picks MLX on a Mac and PyTorch on an NVIDIA machine, resumes from the last finished step, and exits by itself when the work, the time limit or the dollar cap is reached.
+
+```bash
+python -m prometheus.run --config configs/smoke.yaml    # quick check; its scores mean nothing
+python -m prometheus.run --config configs/pilot.yaml    # model selection pilot
+```
+
+| Option | Meaning |
+|---|---|
+| `--usd-per-hour` | The rate you are really paying. It drives the dollar cap, so always set it on rented hardware. |
+| `--max-hours` | Time limit for this session. |
+| `--models` | Run only these models from the config. |
+
+**Run the smoke config first on every new machine.** The PyTorch path was developed without an NVIDIA GPU, so the first smoke run is its first real test. If it fails, stop and report the error; do not start the pilot.
+
+### Mac
+
+```bash
+uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements-mlx.txt
+.venv/bin/python -m prometheus.run --config configs/smoke.yaml
+```
+
+### RunPod
+
+Use a PyTorch 2.6 or newer template, one RTX 4090, and a volume of at least 40 GB mounted at `/workspace`.
+
+```bash
+cd /workspace && git clone https://github.com/biditdas18/prometheus.git && cd prometheus
+export HF_HOME=/workspace/hf
+pip install -r requirements-cuda.txt && python -m pytest -q
+python -m prometheus.run --config configs/smoke.yaml --usd-per-hour RATE
+```
+
+If the smoke run ends with `complete`, start the pilot. The last command stops the pod whether the run finishes, fails or hits its cap:
+
+```bash
+nohup sh -c 'python -m prometheus.run --config configs/pilot.yaml --usd-per-hour RATE; runpodctl stop pod $RUNPOD_POD_ID' > pilot.log 2>&1 &
+```
+
+Stopping keeps `/workspace`, which still costs a small storage fee. The cap covers time spent in the runner, not setup or storage. Check in the RunPod console that the pod really stopped.
+
+### Kaggle
+
+Turn on Internet and a GPU, clone into `/kaggle/working`, install `requirements-cuda.txt`, then run the same two commands without `--usd-per-hour`. Add `--max-hours 8` so the run ends before the session limit. Use Save & Run All for background runs. To resume in a new session, copy the previous `runs/` folder back first. Only one GPU is used.
+
+### What comes out
+
+`runs/<config>/<backend>/ledger.jsonl` is append-only and hash-chained: each entry records scores, confidence intervals, time, tokens, dollars, adapter hash and commit. Commit the ledgers. Samples and adapters stay local because of their size; keep the whole `runs/` folder. Energy figures use assumed wattages, not measurements.
+
+Model-written code runs in a sandbox with no network, file access or new processes. The runner attacks the sandbox at startup and refuses to continue unless every attack is blocked. Do not bypass this.
+
+## Documents
+
 - Design plan: `docs/DESIGN_PLAN.md`
 - Founding document: `docs/FOUNDING_DOCUMENT.md`
 - Literature verification brief: Section 8 of the design plan

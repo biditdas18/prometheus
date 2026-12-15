@@ -29,3 +29,8 @@ data/raw/
 .DS_Store
 .vscode/
 .idea/
+
+# Run outputs: commit the ledgers, keep bulky samples and adapters local
+runs/**
+!runs/**/
+!runs/**/ledger.jsonl

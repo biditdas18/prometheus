@@ -1,0 +1,6 @@
+# torch is deliberately absent: use the CUDA build that ships with the RunPod or Kaggle image.
+transformers==5.27.1
+peft==0.22.0
+accelerate==1.16.0
+pyyaml
+pytest

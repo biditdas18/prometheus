@@ -1,0 +1,15 @@
+# Ten-minute check that every step works on a new machine. Scores from it mean nothing.
+name: smoke
+models: [Qwen/Qwen2.5-1.5B-Instruct]
+seeds: [0]
+max_hours: 1        # per session
+max_usd: 1.0        # total across sessions, at the --usd-per-hour you pass
+assumed_watts: {mlx: 40, torch: 400}   # whole-machine guesses, not measurements
+pilot:
+  k: 2              # samples per headroom problem
+  n_headroom: 4   # per skill and level
+  n_eval: 16       # per skill and split
+  n_study: 24      # per skill and cycle
+  n_samples: 2      # attempts per study problem
+  cycles: 2
+  gen_batch: 64

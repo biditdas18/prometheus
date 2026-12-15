@@ -1,0 +1,15 @@
+# Model selection pilot. Not the pre-registered main experiment.
+name: pilot
+models: [Qwen/Qwen2.5-1.5B-Instruct, Qwen/Qwen2.5-3B-Instruct]
+seeds: [0]
+max_hours: 8        # per session
+max_usd: 4.0        # total across sessions, at the --usd-per-hour you pass
+assumed_watts: {mlx: 40, torch: 400}   # whole-machine guesses, not measurements
+pilot:
+  k: 8              # samples per headroom problem
+  n_headroom: 100   # per skill and level
+  n_eval: 300       # per skill and split
+  n_study: 400      # per skill and cycle
+  n_samples: 4      # attempts per study problem
+  cycles: 3
+  gen_batch: 64
