@@ -1,0 +1,31 @@
+# Claude Code local state
+.claude/
+.claude.json
+CLAUDE.local.md
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Model weights and checkpoints
+*.safetensors
+*.gguf
+*.bin
+checkpoints/
+adapters/
+
+# Data and logs
+data/raw/
+*.log
+
+# Secrets and environment
+.env
+.env.*
+
+# macOS and editors
+.DS_Store
+.vscode/
+.idea/
