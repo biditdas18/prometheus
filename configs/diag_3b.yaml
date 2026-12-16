@@ -1,0 +1,15 @@
+# Recover samples from the 3B first cycle, to see what its transfer failures look like. Headroom is cut to a token run.
+name: diag_3b
+models: [Qwen/Qwen2.5-3B-Instruct]
+seeds: [0]
+max_hours: 8        # per session
+max_usd: 4.0        # total across sessions, at the --usd-per-hour you pass
+assumed_watts: {mlx: 40, torch: 400}   # whole-machine guesses, not measurements
+pilot:
+  k: 1              # samples per headroom problem
+  n_headroom: 4   # per skill and level
+  n_eval: 300       # per skill and split
+  n_study: 400      # per skill and cycle
+  n_samples: 4      # attempts per study problem
+  cycles: 1
+  gen_batch: 64

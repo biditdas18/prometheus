@@ -19,7 +19,30 @@ Newest first. Numbers come from the ledgers under `runs/`; if this file and a le
 
 These are 100 development problems per cell with 8 samples each. They show room to improve, not improvement. Base scores on unseen template families, greedy, 300 problems per skill: algebra 0.71, code 0.33.
 
-**Spend to date:** $0.05 external GPU.
+### GPU pilot results (RTX 4090, seed 0, commit `ac808aa`)
+
+The memory fix worked: peak training memory was 8.9 GB for the 3B. Smoke and pilot both completed. Gain over the base model in percentage points, pooled over both skills, 600 problems per column, 95% interval from resampling problems:
+
+| Model | Cycle | Same problem families as study | Unseen families |
+|---|---|---|---|
+| 1.5B, GPU | 1 | +12.2 (9.0 to 15.5) | +0.5 (-2.0 to 3.0) |
+| 1.5B, GPU | 2 | +21.0 (17.3 to 24.8) | -1.7 (-4.2 to 0.8) |
+| 1.5B, GPU | 3 | +22.0 (18.3 to 25.8) | +1.7 (-1.2 to 4.5) |
+| 1.5B, MacBook | 1 | +11.0 (7.8 to 14.2) | +1.7 (-1.2 to 4.3) |
+| 1.5B, MacBook | 2 | +21.7 (18.2 to 25.3) | +3.0 (0.2 to 5.8) |
+| 3B, GPU | 1 | +9.5 (7.0 to 12.0) | **-7.0 (-10.0 to -4.0)** |
+| 3B, GPU | 2 | +13.3 (10.3 to 16.5) | **-7.3 (-10.5 to -4.2)** |
+| 3B, GPU | 3 | +16.0 (12.8 to 19.2) | **-7.2 (-10.3 to -4.0)** |
+
+**Kill check.** The approved rule asks for a positive pooled one-round gain with an interval above zero for at least one model. It did not say which problems. On the families used for study, both models pass. On unseen families, neither passes and the 3B regresses. Building the main experiment is paused until Bidit decides.
+
+**Weakness in the unseen-family test.** Unseen algebra has only two families. On the MacBook the 1.5B base already scores 0.85 to 1.00 on one of them (`fence`), so the other (`travel`) drives nearly all of the change. The intervals resample problems, not families, so they understate uncertainty about transfer in general. The 3B's loss is concentrated in level 2 algebra (-35 points after cycle 1), which suggests one template, but its samples were lost and this is not confirmed. Unseen code also shows no gain: the 3B is at -6.3 (-10.3 to -2.7) after cycle 3.
+
+**Lost data.** The pod was terminated and its volume deleted. All GPU adapters are gone. Only the two ledgers and the log were recovered, so GPU scores cannot be rescored. Both ledger chains verify; a note about the loss was appended to each.
+
+**Next:** rerun 3B cycle 1 on the MacBook to see what its transfer failures look like.
+
+**Spend to date, as logged by the runner:** $2.35 external GPU ($0.05 failed smoke, $0.10 smoke, $2.20 pilot, at $0.89 per hour). Pod setup, restarts and storage are not included.
 
 ## 2026-12-15
 
