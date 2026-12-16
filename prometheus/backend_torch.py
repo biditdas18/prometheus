@@ -3,13 +3,15 @@
 ponytail: plain transformers generate(), so each batch waits for its longest sample. If sampling
 dominates cost in the main runs, replace generate() with vLLM behind the same method.
 """
+import gc
 import math
+import tempfile
 import time
-from pathlib import Path
 
 import numpy as np
 import torch
 from peft import LoraConfig, PeftModel, get_peft_model
+from torch.utils.checkpoint import checkpoint
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from .backend_common import EPOCHS, LR, MAX_NEW, RANK, SCALE, TRAIN_BATCH, batches, encode_pairs, lr_at
@@ -25,8 +27,33 @@ def describe():
 
 
 def free():
+    gc.collect()  # drop any weights held only by reference cycles before the next model loads
     if DEV == "cuda":
         torch.cuda.empty_cache()
+
+
+def completion_loss(causal, x, mask, labels, chunk=512):
+    """Mean cross-entropy over completion tokens, the same value as transformers' built-in loss.
+
+    The vocabulary has about 152k entries, so logits for a whole batch take gigabytes. Here logits exist
+    only for completion tokens, `chunk` at a time, and are recomputed in the backward pass.
+    """
+    h = causal.model(input_ids=x, attention_mask=mask, use_cache=False).last_hidden_state[:, :-1]
+    keep = labels[:, 1:] != -100
+    h, y = h[keep], labels[:, 1:][keep]
+    part = lambda hs, ys: torch.nn.functional.cross_entropy(causal.lm_head(hs).float(), ys, reduction="sum")
+    return sum(checkpoint(part, h[s:s + chunk], y[s:s + chunk], use_reentrant=False) for s in range(0, len(y), chunk)) / len(y)
+
+
+def preflight(repo, tokens=1536):
+    """Train on one batch as long as any the pilot can produce, so a memory problem shows up in the first minutes."""
+    m = Model(repo)
+    word = m.tok.encode(" solve", add_special_tokens=False)[0]
+    with tempfile.TemporaryDirectory() as tmp:
+        info = m.train([("x", m.tok.decode([word] * tokens))] * TRAIN_BATCH, tmp)
+    del m
+    free()
+    return {k: info[k] for k in ("seconds", "tokens_trained", "peak_memory_gb")}
 
 
 class Model:
@@ -87,10 +114,10 @@ class Model:
         params = [p for p in model.parameters() if p.requires_grad]
         for p in params:
             p.data = p.data.float()
-        if DEV == "cuda" and torch.cuda.get_device_properties(0).total_memory < 20e9:
-            model.enable_input_require_grads()
-            model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
-            model.config.use_cache = False
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        causal = model.get_base_model()
+        if DEV == "cuda":
+            torch.cuda.reset_peak_memory_stats()
         opt = torch.optim.AdamW(params, lr=LR, weight_decay=0.01)
         scaler = torch.amp.GradScaler(DEV, enabled=not BF16)
         plan = batches([len(d) for d, _ in data], seed)
@@ -104,7 +131,7 @@ class Model:
             for g in opt.param_groups:
                 g["lr"] = lr_at(it, len(plan))
             with torch.autocast(DEV, dtype=DTYPE):
-                loss = model(input_ids=x, attention_mask=(torch.arange(width, device=DEV)[None] < torch.tensor([[len(data[i][0])] for i in idx], device=DEV)).long(), labels=y).loss
+                loss = completion_loss(causal, x, (torch.arange(width, device=DEV)[None] < torch.tensor([[len(data[i][0])] for i in idx], device=DEV)).long(), y)
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
             gnorm = torch.nn.utils.clip_grad_norm_(params, math.inf)
@@ -118,4 +145,5 @@ class Model:
         model.save_pretrained(str(out_dir))
         norm = math.sqrt(sum((p.float() ** 2).sum().item() for n, p in model.named_parameters() if "lora_B" in n))
         return {"seconds": round(time.time() - t0, 1), "examples": len(data), "iters": len(plan), "lr": LR, "epochs": EPOCHS, "batch": TRAIN_BATCH,
-                "tokens_trained": EPOCHS * sum(len(d) - o for d, o in data), "lora_b_norm": round(norm, 3), "loss": log}
+                "tokens_trained": EPOCHS * sum(len(d) - o for d, o in data), "lora_b_norm": round(norm, 3),
+                "peak_memory_gb": round(torch.cuda.max_memory_allocated() / 1e9, 1) if DEV == "cuda" else None, "loss": log}

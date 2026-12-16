@@ -66,6 +66,12 @@ def main():
 
     status = "complete"
     try:
+        if name == "torch":
+            for m in args.models or cfg["models"]:
+                guard()
+                info = backend.preflight(m)
+                ledger.append(led, "preflight", model=m, **info, **cost(info["seconds"]))
+                print(f"worst-case training batch fits: {m} {info}", flush=True)
         for seed in cfg["seeds"]:
             for m in args.models or cfg["models"]:
                 a = SimpleNamespace(model=m, seed=seed, backend=backend, ledger=led, guard=guard, cost=cost, **cfg["pilot"])
