@@ -2,6 +2,21 @@
 
 Newest first. Numbers come from the ledgers under `runs/`; if this file and a ledger disagree, the ledger is right.
 
+## 2026-12-18
+
+**Both MacBook runs completed on December 16**, at 6:42 and 9:03 AM Central. Gain over the base model in percentage points, 95% interval from resampling problems, seed 0:
+
+| Run | Same problem families as study | Unseen families |
+|---|---|---|
+| 1.5B, cycle 3 | +23.2 (19.5 to 26.8) | +2.8 (0.2 to 5.5) |
+| 3B, cycle 1 | +10.8 (7.7 to 14.0) | +1.3 (-1.3 to 3.8) |
+
+- **1.5B:** same-family gains levelled off at cycle 3 on both machines (+1.5 on the MacBook and +1.0 on the GPU over cycle 2, both intervals including zero).
+- **3B: the GPU regression on unseen families did not replicate.** Same model, settings and seed number gave -7.0 (-10.0 to -4.0) on the GPU and +1.3 (-1.3 to 3.8) here. Random streams differ between the machines, so these are separate draws of training data. Run-to-run variation is therefore larger than the intervals above, which only resample problems. The cause is not established, because the GPU samples are lost.
+- **Consequence:** the recommendation of December 16 to drop the 3B because it regresses rested on one run and is withdrawn.
+- **Kill check:** unchanged. After one round no run has an interval above zero on unseen families; every run does on the study families. Waiting for Bidit's decision. The main experiment is not built and nothing is pre-registered, so the December 19 pre-registration date is at risk.
+- **Spend:** no new external spend.
+
 ## 2026-12-16
 
 **Failure and fix**
