@@ -17,6 +17,16 @@ Newest first. Numbers come from the ledgers under `runs/`; if this file and a le
 - **Kill check:** unchanged. After one round no run has an interval above zero on unseen families; every run does on the study families. Waiting for Bidit's decision. The main experiment is not built and nothing is pre-registered, so the December 19 pre-registration date is at risk.
 - **Spend:** no new external spend.
 
+### 3B cycles 2 and 3 on the MacBook (started December 18, evening)
+
+**Decision (Bidit, December 18):** finish the 3B's three cycles on the MacBook before settling the main-run design and budget, to learn whether the GPU regression on unseen families was run-to-run variance or a real model difference. No external GPU spend.
+
+**Gate, fixed before the run:** if unseen-family gain stays at or above zero through cycle 3, treat the GPU regression as variance and go on to an all-GPU main-run design. If it turns clearly negative, revisit whether the 3B belongs in the main run as a contrast condition. Pre-registration follows the result; target is the evening of December 19.
+
+**Config change:** `configs/diag_3b.yaml` goes from `cycles: 1` to `cycles: 3`, and `max_hours` from 8 to 14 because the remaining work is estimated at about 7.8 hours. Verifiers, evaluation splits, study size, sampling counts and learning rate are unchanged.
+
+**Resume check, done before starting:** runner code is identical to the commit that produced cycle 1. The cycle 1 adapter matches its ledger hash, its 1,414 kept traces and 800 study problems regenerate exactly from the saved files, and its scores recompute to the ledger values. Cycle 1 is reused, not rerun. A backup was taken first.
+
 ## 2026-12-16
 
 **Failure and fix**
