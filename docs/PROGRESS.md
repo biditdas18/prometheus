@@ -2,6 +2,22 @@
 
 Newest first. Numbers come from the ledgers under `runs/`; if this file and a ledger disagree, the ledger is right.
 
+## 2026-12-22
+
+**Main-run build finished; smoke not yet run; no GPU spend.** Bidit's instruction of December 22 asked for the 8-cycle smoke. It was not launched because the main-run conditions did not exist yet. Bidit then decided the five open design items (recorded as Amendment 1 in `docs/PRE_REGISTRATION.md`), and the build followed them.
+
+**Built**
+- C2 and C4 as separate conditions (`prometheus/loop.py`). C2: curriculum from the previous cycle's study failure rate per level with a 10% floor per level; gate on a fixed dev set (reject only if dev drops more than 2.0 points and the paired 95% interval excludes zero); traces from a rejected cycle quarantined from all later training. C4: uniform levels, no gate, no quarantine. Shared: fresh study problems, at most two verified traces per problem, accumulated pool, proportional stratified cap by skill and level, retraining from base, identical evaluations every cycle. C0 is the base model at cycles 0 and 8.
+- Three fixed evaluation sets: sealed practised exam (headline), dev (gate), and unseen with 8 families per skill. New algebra families: coins, work, percent, consecutive, joining the pilot's travel, fence, wages and ratio. Code: eight groups of three list operations, none used in study.
+- External anchors: 200 GSM8K and 200 MBPP test items committed under `data/anchors` with source, licence and sampling seed. MBPP is scored by running the dataset's own asserts in the existing sandbox.
+- Disjointness asserted in code every cycle (families, prompts, random streams). Dollar guard per run and against the $35 project cap including prior spend, plus a projection check after every cycle that stops cleanly if the remaining work would break either cap. Each finished cycle saves its state; on resume the rebuilt state must equal it or the run stops.
+- Analysis (`prometheus/analysis.py`): eta_t in dollars, GPU-hours and tokens, cumulative efficiency, transfer gap, threshold checks, per-family results, family-level bootstrap, leave-one-family-out, hierarchical bootstrap over seeds then items, and exponential, power-law and logistic fits on cycles 1 to 5 scored on 6 to 8.
+
+**Verified, at zero GPU spend**
+- Fake-model tests (`tests/test_loop.py`, all 12 tests pass): a collapsing cycle is rolled back in C2 and not in C4; its traces never reach a later training set; the cap binds and holds; an interrupted run resumed to states identical to the uninterrupted run; no duplicate ledger entries; the saturation fit recovers a known curve.
+- Real 1.5B dry runs on the MacBook (MLX, 3 cycles, tiny sizes): uninterrupted run, and the same run interrupted after C2 cycle 2 and resumed. All six saved cycle states match exactly, including adapter hashes. The cap bound from cycle 2 or 3. C0 re-evaluated at the end gave answers identical to cycle 0. All ledger chains verify. A run at an inflated price stopped at the hard cap; a second one stopped on the projection check.
+- Pilot answer-flip rates were used to check the gate's detectable drop (see Amendment 1).
+
 ## 2026-12-18
 
 **Both MacBook runs completed on December 16**, at 6:42 and 9:03 AM Central. Gain over the base model in percentage points, 95% interval from resampling problems, seed 0:
