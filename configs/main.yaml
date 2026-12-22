@@ -1,0 +1,26 @@
+# Pre-registered main run (docs/PRE_REGISTRATION.md, frozen Dec 19, 2026). One seed per pod: --seeds N.
+name: main
+label: main
+models: [Qwen/Qwen2.5-1.5B-Instruct]
+seeds: [0, 1, 2, 3, 4]
+max_hours: 14
+max_usd: 6.0         # per pod
+project_cap_usd: 35.0
+prior_usd: 2.35      # raise by the smoke's spend before launching
+assumed_watts: {mlx: 40, torch: 400}
+main:
+  conditions: [C2, C4]
+  cycles: 8
+  n_study: 800
+  n_samples: 4
+  pool_cap: 1500
+  n_exam: 75
+  n_unseen: 10
+  n_dev: 75            # dev set (C2 gate; measured in both), per skill and level: 600 problems
+  n_anchor: 200
+  eval_seed0: 0
+  curriculum_floor: 0.1   # C2: minimum share of a skill's problems per level
+  gate_min_drop: 0.02     # C2: reject only if dev drops more than 2.0 points and the 95% interval excludes zero
+  k: 8
+  n_headroom: 25
+  gen_batch: 64

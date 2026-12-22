@@ -1,0 +1,28 @@
+# 8-cycle pipeline smoke for the pre-registered main run (Dec 22, 2026). Not main-run data:
+# seed 999 is not a main-run seed and every output path and ledger entry is labelled smoke.
+# Settings are the frozen design's, scaled down only in study size, attempts, pool cap and exam sizes.
+name: smoke8
+label: smoke
+models: [Qwen/Qwen2.5-1.5B-Instruct]
+seeds: [999]
+max_hours: 6         # per session
+max_usd: 3.0         # hard stop for this smoke, at the --usd-per-hour you pass
+project_cap_usd: 35.0
+prior_usd: 2.35      # pilot spend already logged
+assumed_watts: {mlx: 40, torch: 400}
+main:
+  conditions: [C2, C4]
+  cycles: 8
+  n_study: 100         # per cycle, split evenly between skills
+  n_samples: 2         # attempts per study problem, temperature 0.7
+  pool_cap: 300        # training examples per cycle
+  n_exam: 10           # practised exam, per skill and level
+  n_unseen: 2          # unseen exam, per family and level (8 families per skill)
+  n_dev: 25            # dev set (C2 gate; measured in both), per skill and level: 200 problems
+  n_anchor: 20         # GSM8K and MBPP items each, pre and post only
+  eval_seed0: 900000   # smoke exams are drawn apart from the main-run exams
+  curriculum_floor: 0.1   # C2: minimum share of a skill's problems per level
+  gate_min_drop: 0.02     # C2: reject only if dev drops more than 2.0 points and the 95% interval excludes zero
+  k: 4                 # headroom samples per problem
+  n_headroom: 4        # headroom problems per skill and level
+  gen_batch: 64

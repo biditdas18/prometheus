@@ -79,7 +79,7 @@ def headroom(a, d):
     rows, use = sample(a, a.backend.Model(a.model), probs, a.k, a.seed, SAMPLE_TEMP)
     dump(out, rows)
     c = cells(rows)
-    ledger.append(a.ledger, "headroom", model=a.model, seed=a.seed, k=a.k, temp=SAMPLE_TEMP, split="dev", cells=c, usage=use,
+    ledger.append(a.ledger, "headroom", label=getattr(a, "label", None), model=a.model, seed=a.seed, k=a.k, temp=SAMPLE_TEMP, split="dev", cells=c, usage=use,
                   **a.cost(use["seconds"]))
     print("pass@1/pass@k ", summary(c), use, flush=True)
 
