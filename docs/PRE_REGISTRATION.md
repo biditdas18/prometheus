@@ -43,3 +43,49 @@ Stop only if costed plan cannot reach 8 cycles and 5 seeds for C2/C4 inside the 
 
 ## Venue and timeline
 TIME 2027 (WWW workshop): submit Jan 4, 2027 11:59pm AoE, anonymised, no repo link, no arXiv before Feb 1 notification, OpenReview profile complete before Jan 4, AI-use disclosure. Build/smoke Dec 20-22, main run one overnight Dec 23-Jan 1 window, analysis/manuscript Jan 2-3.
+
+---
+
+## Amendment 1, December 22, 2026 (before any main-run data)
+Bidit's decisions on five items the frozen text above left open. The text above is unchanged. No main-run data existed when this was written; the only runs since the freeze are the pipeline dry runs on the MacBook.
+
+### 1. C2 acceptance gate and rollback
+Why it was open: the design names a full loop with rollback, but not the gate's signal, its rule, or what happens to traces from a rejected cycle.
+- Gate signal: a fixed practised-family dev set, the same problems every cycle, 600 problems in the main run (75 per skill and level), disjoint from study problems and from the sealed practised exam. The unseen set and the GSM8K and MBPP anchors never influence the gate.
+- Rule: reject a cycle's adapter if the dev score drops by more than 2.0 percentage points against the last accepted cycle and the paired bootstrap 95% interval of the difference excludes zero. Both conditions must hold.
+- Intent: a safety brake for a catastrophic cycle, not fine-grained acceptance. A gate that fires on noise would make C2 differ from C4 by luck rather than mechanism.
+- Detectable drop at n = 600: about 2.5 to 3.5 points before the interval excludes zero, and reliable detection (80% power) around 4 to 5 points, with the interval condition binding. Measured check against the pilot's 600-problem practised-family evaluations (seed 0, consecutive cycles): 3% to 16% of answers changed between cycles, giving an interval half-width of 1.4 to 3.1 points and an 80%-power drop of 2.0 to 4.5 points. Early cycles sit at the upper end. Where fewer than about 7% of answers change, which the pilot saw by cycle 3, the 2.0-point condition becomes the binding one.
+- Rollback is real: traces verified in a rejected cycle are quarantined and excluded from all later training pools, because each cycle retrains from base on the accumulated pool. Quarantined traces are kept on disk and in the ledger, marked rejected, counted in cost, and never deleted. The next cycle samples from the last accepted adapter.
+- C4 has no gate and no quarantine. That asymmetry is the mechanism being tested. Seeds, cycles, study budget, exams, evaluation schedule and backend are identical across conditions.
+
+### 2. Curriculum allocation (C2 only)
+Why it was open: "weakness-driven curriculum" was not defined.
+- Study problems per cycle are identical to C4: 800 in the main run, 400 algebra and 400 code. Only the split across levels within a skill changes.
+- Within each skill, levels 1 to 4 get problems in proportion to the previous cycle's verified-failure rate per level (the share of that level's study attempts that failed verification), with a floor of 10% of that skill's problems per level. Implementation: proportional shares; any level under 10% is raised to 10% and the other levels are rescaled to fill the rest, repeated until stable; integer counts by largest remainder, ties to the lower level.
+- Cycle 1 is uniform across levels. Allocation for cycle t uses only study signals from cycle t-1. Never unseen or anchor results.
+- Allocation and the failure rates that produced it are logged in every cycle's ledger entry.
+
+### 3. Pool cap subsample
+Why it was open: "stratified subsample" did not name the strata.
+- Cap: 1,500 examples per cycle in the main run, 300 in the smoke.
+- Stratified by skill and level, proportional to the accumulated verified pool's skill and level composition (largest remainder), uniform random within each stratum, deterministic given seed, condition and cycle.
+- No equal-shares-per-cycle rule: older traces compete on the same terms as newer ones. A replay effect, if wanted, is a separate condition in later work.
+- Identical in C2 and C4, except that C2's pool excludes quarantined traces (decision 1).
+
+### 4. Retention reference
+Why it was open: the 95% threshold did not say retention of what, against what.
+- Retention is the practised-family dev score at cycle t divided by the dev score at cycle 1, on the same items, fixed in advance. Not against the best earlier cycle, since a maximum over cycles is partly noise and biases the reference upward. If C2 rejects cycle 1, the reference is the model accepted as of cycle 1, the base.
+- Reported at cycles 4 and 8 with paired bootstrap intervals. The 95% threshold is judged on this definition.
+- Also reported, descriptively, with intervals and no threshold: drop from the previous accepted cycle, and drop from the peak accepted cycle.
+- Caveat recorded at amendment time: C2's gate reads the dev set, so C2's dev retention is partly a product of selection. The same ratio on the sealed practised exam is reported alongside, descriptively.
+
+### 5. Smoke seed count and kill criterion
+Why it was open: the kill criterion refers to a 2-seed smoke for variance, while the smoke as instructed uses one seed.
+- The smoke uses one seed, 999. It is excluded from all main-run estimates and labelled smoke in every ledger entry and output path. Its exams are drawn from a separate seed block, so it never sees a main-run exam item.
+- Amended kill criterion: variance is judged from the pilot spread and the five main-run seed trajectories, not from a 2-seed smoke. The smoke tests the pipeline only. A null result remains a non-kill outcome.
+
+### Implementation facts fixed with this amendment
+- Three evaluation sets, all fixed for the run and scored every cycle in both conditions: sealed practised exam (600 main, 80 smoke; the headline C_t), dev (600 main, 200 smoke; C2's gate), unseen (8 families per skill, 10 per family and level, 640 main; 2 per family and level, 128 smoke). Greedy decoding.
+- External anchors: 200 GSM8K and 200 MBPP test items (data/anchors, with source, licence and sampling seed), 20 each in the smoke, base and final models only.
+- Unseen families. Algebra: travel, fence, wages, ratio (from the pilot's held-out families) and coins, work, percent, consecutive (new). Code: eight groups of three list operations, none used in study.
+- Dollar guard per pod (run cap) and in aggregate (project cap of $35 including prior spend). It also stops cleanly after any cycle whose projected remaining cost would break either cap. Each main-run pod gets a run cap that keeps the sum of the five pods under the project cap.
