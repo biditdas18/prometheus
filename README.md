@@ -12,7 +12,7 @@ Exponential growth is the hypothesis under test, never a target to fake. Negativ
 
 ## Status
 
-Pilot stage. No results yet. The runner covers model selection only: difficulty headroom, then a few study, train and evaluate cycles per model. The curriculum controller, acceptance gate, rollback and baseline conditions are not built yet, and nothing here is the pre-registered main experiment.
+Pilot finished (December 2026). Main run pre-registered on December 19, 2026, amended on December 22 before any main-run data (`docs/PRE_REGISTRATION.md`). The main-run conditions are built: C0 frozen base, C2 PROMETHEUS loop (curriculum from the previous cycle's failures, rollback gate on a dev set, quarantine of rejected traces), C4 plain iterated rejection-sampling fine-tuning. No main-run results yet.
 
 ## Running
 
@@ -60,6 +60,14 @@ Stopping keeps `/workspace`, which still costs a small storage fee. The cap cove
 ### Kaggle
 
 Turn on Internet and a GPU, clone into `/kaggle/working`, install `requirements-cuda.txt`, then run the same two commands without `--usd-per-hour`. Add `--max-hours 8` so the run ends before the session limit. Use Save & Run All for background runs. To resume in a new session, copy the previous `runs/` folder back first. Only one GPU is used.
+
+### Main run and its smoke
+
+`configs/smoke8.yaml` is the 8-cycle pipeline smoke (seed 999, labelled smoke, $3.00 cap); `configs/main.yaml` is the pre-registered run, one seed per pod (`--seeds N`). On a pod, `sh scripts/smoke8_pod.sh RATE` runs the smoke with one deliberate interruption and resume, the analysis, and a checksummed archive that it reopens and checks. Download the archive before terminating the pod.
+
+```bash
+python -m prometheus.analysis runs/smoke8/torch smoke    # eta_t, transfer gap, thresholds, family bootstrap, saturation fits
+```
 
 ### What comes out
 
