@@ -4,6 +4,9 @@ Splits never share a random stream. Template families are partitioned:
   study, dev   -> STUDY families (the learner trains on study; the controller may see dev)
   accept       -> ACCEPT families (keep/rollback decisions only)
   test         -> TEST families (final reporting only; not generated during the pilot)
+Main run (pre-registered Dec 19, 2026):
+  exam         -> STUDY families, own random stream: the sealed practised-type exam
+  unseen       -> UNSEEN families (accept and test families plus new ones), 8 per skill: the sealed transfer exam
 """
 import json
 import random
@@ -15,7 +18,7 @@ from .sandbox import run_solution
 
 SKILLS = ("algebra", "code")
 LEVELS = (1, 2, 3, 4)
-SPLITS = ("study", "dev", "accept", "test")
+SPLITS = ("study", "dev", "accept", "test", "exam", "unseen")
 NAMES = "Ana Ben Chloe Dev Elif Femi Grace Hugo Ines Jun Kofi Lena Mateo Nadia Omar Priya".split()
 ITEMS = "marbles stickers shells coins stamps beads cards pencils".split()
 
@@ -204,7 +207,71 @@ def ratio(r, L):
                    "How many tiles were in the box at first?"), (a + b) * u
 
 
-ALGEBRA = {"study": [chain, shop, number_puzzle, ages], "accept": [travel, fence], "test": [wages, ratio]}
+def coins(r, L):
+    d, q = r.randint(2, 20), r.randint(2, 20)
+    n, v, text = d + q, 10 * d + 25 * q, "A jar holds only dimes and quarters"
+    if L >= 2:  # with nickels tied to dimes the two equations stay independent
+        n, v, text = n + 2 * d, v + 10 * d, "A jar holds only nickels, dimes and quarters, with twice as many nickels as dimes"
+    if L == 1:
+        return f"{text}. It has {n} coins worth {v} cents in all. How many quarters are in the jar?", q
+    if L == 2:
+        return f"{text}. It has {n} coins worth {v} cents in all. How many quarters are in the jar?", q
+    k = r.randint(1, q - 1)
+    text += f". It has {n} coins. After {k} quarters are taken out, the coins left are worth {v - 25 * k} cents. "
+    return (text + "How many dimes are in the jar?", d) if L == 3 else (text + "How many cents were the coins worth before any were taken out?", v)
+
+
+def work(r, L):
+    p, q, t = r.randint(3, 20), r.randint(3, 20), r.randint(2, 12)
+    rate = p + q
+    text = f"Pipe A pours {p} litres per minute into an empty tank and pipe B pours {q} litres per minute. "
+    if L >= 2:
+        dr = r.randint(1, rate - 1)
+        rate -= dr
+        text += f"A leak drains {dr} litres per minute while water flows in. "
+    h = r.randint(1, 5) if L >= 3 else 0
+    if h:
+        text += f"Pipe A runs alone for {h} minute{'s' * (h > 1)} (the leak is not yet open) before pipe B and the leak start. "
+    cap = rate * t + p * h
+    text += f"The tank holds {cap} litres. "
+    if L == 4:
+        return text + "How many litres did pipe A pour in total?", p * (t + h)
+    return text + f"How many minutes after {'pipe B starts' if h else 'the start'} is the tank full?", t
+
+
+def percent(r, L):
+    d1, d2 = r.choice((5, 10, 15, 20, 25, 30, 40, 50)), r.choice((5, 10, 20, 25))
+    if L <= 2:
+        price = 20 * r.randint(1, 15)
+        sale = price * (100 - d1) // 100
+        if L == 1:
+            return f"After a {d1}% discount, a jacket costs ${sale}. What was the original price in dollars?", price
+        n, c = r.randint(2, 6), r.randint(1, 5)
+        return (f"Jackets are {d1}% off. A customer buys {n} jackets and uses a ${c} coupon on the whole order, "
+                f"paying ${n * sale - c}. What was the original price of one jacket in dollars?"), price
+    price = 400 * r.randint(1, 4)
+    final = price * (100 - d1) * (100 - d2) // 10000
+    text = f"A bike's price is cut by {d1}%, and the reduced price is then cut by another {d2}%. It now costs ${final}. "
+    return (text + "What was the original price in dollars?", price) if L == 3 else (text + "How many dollars cheaper is it than the original price?", price - final)
+
+
+def consecutive(r, L):
+    k, a = r.randint(3, 4 + L), r.randint(1, 60)
+    if L == 1:
+        return f"The sum of {k} consecutive integers is {k * a + k * (k - 1) // 2}. What is the smallest of them?", a
+    if L == 2:
+        a *= 2
+        return f"The sum of {k} consecutive even integers is {k * a + k * (k - 1)}. What is the smallest of them?", a
+    if L == 3:
+        a = 2 * a + 1
+        return f"The sum of {k} consecutive odd integers is {k * a + k * (k - 1)}. What is the largest of them?", a + 2 * (k - 1)
+    m = r.randint(1, k - 1)
+    c = a * (k - m) + k * (k - 1) // 2
+    return f"The sum of {k} consecutive integers is {c} more than {m} times the smallest of them. What is the smallest of them?", a
+
+
+ALGEBRA = {"study": [chain, shop, number_puzzle, ages], "accept": [travel, fence], "test": [wages, ratio],
+           "unseen": [travel, fence, wages, ratio, coins, work, percent, consecutive]}
 
 
 # ---------------------------------------------------------------- code
@@ -275,11 +342,40 @@ REDUCERS = {
 }
 STEPS_PER_LEVEL = {1: 1, 2: 2, 3: 4, 4: 6}
 
+_EXTRA = {
+    "count": ("replace each number with how many times it appears in the list", lambda x, k: [x.count(v) for v in x]),
+    "zeros": ("insert a 0 between every pair of neighbouring numbers", lambda x, k: [w for v in x for w in (v, 0)][:-1]),
+    "double_even_pos": ("double every number at an even 0-based position", lambda x, k: [v * 2 if i % 2 == 0 else v for i, v in enumerate(x)]),
+    "minus_first": ("subtract the first number of the list from every number", lambda x, k: [v - x[0] for v in x]),
+}
+_A, _T = TRANSFORMS["accept"], TRANSFORMS["test"]
+# Unseen code families: each is a group of three operations, none of them used in study.
+CODE_UNSEEN = {
+    "pipeline_order": [_A[7], _A[3], _A[1]],
+    "pipeline_arith": [_A[6], _A[8], _A[4]],
+    "pipeline_filter": [_A[5], _T[3], _T[9]],
+    "pipeline_prefix": [_A[0], _T[8], _T[1]],
+    "pipeline_position": [_A[2], _T[4], _T[7]],
+    "pipeline_valuemap": [_T[2], _T[5], _T[6]],
+    "pipeline_runs": [_T[0], _A[9], _EXTRA["count"]],
+    "pipeline_insert": [_EXTRA["zeros"], _EXTRA["double_even_pos"], _EXTRA["minus_first"]],
+}
+UNSEEN_REDUCERS = REDUCERS["accept"] + REDUCERS["test"][1:]
+UNSEEN_FAMILIES = {"algebra": [f.__name__ for f in ALGEBRA["unseen"]], "code": list(CODE_UNSEEN)}
+STUDY_FAMILIES = {"algebra": [f.__name__ for f in ALGEBRA["study"]], "code": ["pipeline_study"]}
+
 
 def code_problem(r, L, group):
     n = STEPS_PER_LEVEL[L]
-    steps = [(d, f, r.randint(2, 5)) for d, f in r.sample(TRANSFORMS[group], n)]
-    rd, rf = r.choice(REDUCERS[group])
+    if group in CODE_UNSEEN:  # three operations per family, so steps repeat, but never twice in a row
+        ops = [r.choice(CODE_UNSEEN[group])]
+        while len(ops) < n:
+            ops.append(r.choice([o for o in CODE_UNSEEN[group] if o is not ops[-1]]))
+        steps = [(d, f, r.randint(2, 5)) for d, f in ops]
+        rd, rf = r.choice(UNSEEN_REDUCERS)
+    else:
+        steps = [(d, f, r.randint(2, 5)) for d, f in r.sample(TRANSFORMS[group], n)]
+        rd, rf = r.choice(REDUCERS[group])
 
     def ref(x):
         # "drop the smallest" and friends are undefined on empty lists; every step maps [] to []
@@ -305,26 +401,30 @@ SUFFIX = {"algebra": "\nReason step by step, then give the final answer as a sin
           "code": "\nReply with the complete function in one ```python code block."}
 
 
-def make(split, skill, level, seed):
-    assert split in SPLITS and skill in SKILLS and level in LEVELS
-    r = random.Random(f"prometheus/{split}/{skill}/{level}/{seed}")
-    group = "study" if split == "dev" else split
+def make(split, skill, level, seed, family=None):
+    """family: only for the unseen split, to build per-family exams; otherwise drawn at random."""
+    assert split in SPLITS and skill in SKILLS and level in LEVELS and (family is None or split == "unseen")
+    r = random.Random(f"prometheus/{split}/{skill}/{level}/{seed}" + (f"/{family}" if family else ""))
+    group = "study" if split in ("dev", "exam") else split
     if skill == "algebra":
-        fam = r.choice(ALGEBRA[group])
+        fam = next(f for f in ALGEBRA[group] if f.__name__ == family) if family else r.choice(ALGEBRA[group])
         text, ans = fam(r, level)
         name = fam.__name__
+    elif group == "unseen":
+        name = family or r.choice(list(CODE_UNSEEN))
+        text, ans = code_problem(r, level, name)
     else:
         (text, ans), name = code_problem(r, level, group), f"pipeline_{group}"
     return Problem(f"{split}/{skill}/{level}/{seed}", skill, level, name, text + SUFFIX[skill], ans)
 
 
-def make_set(split, skill, per_level, seed0=0, levels=LEVELS, exclude=()):
+def make_set(split, skill, per_level, seed0=0, levels=LEVELS, exclude=(), family=None):
     """Unique prompts, also disjoint from `exclude` (an iterable of prompts)."""
     seen, out = set(exclude), []
     for L in levels:
         n, s = 0, seed0
         while n < per_level:
-            p = make(split, skill, L, s)
+            p = make(split, skill, L, s, family)
             s += 1
             assert s - seed0 < 50 * per_level + 1000, "generator exhausted"
             if p.prompt not in seen:

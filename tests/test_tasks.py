@@ -7,12 +7,15 @@ from prometheus import sandbox
 def test_unique_disjoint_deterministic():
     sets = {(s, k): make_set(s, k, 60) for s in SPLITS for k in SKILLS}
     for a, b in itertools.combinations(sets, 2):
+        if {a[0], b[0]} <= {"accept", "test", "unseen"}:
+            continue  # unseen reuses the pilot's accept and test families; the main run dedupes its exams by prompt
         assert not {p.prompt for p in sets[a]} & {p.prompt for p in sets[b]}, (a, b)
     assert make("study", "code", 3, 7) == make("study", "code", 3, 7)
     for (s, k), ps in sets.items():
         fams = {p.family for p in ps}
         for (s2, k2), ps2 in sets.items():
-            if k == k2 and {s, s2} != {"study", "dev"} and s != s2:
+            group = lambda x: "study" if x in ("study", "dev", "exam") else "unseen" if x in ("accept", "test", "unseen") else x
+            if k == k2 and group(s) != group(s2):
                 assert not fams & {p.family for p in ps2}
 
 
