@@ -142,3 +142,11 @@ def test_evaluation_sets_are_disjoint_at_configured_sizes(config):
     sets = loop.eval_sets(a)
     loop.check_disjoint(sets)
     assert {k: len(v) for k, v in sets.items()} == {"exam": 8 * a.n_exam, "unseen": 64 * a.n_unseen, "dev": 8 * a.n_dev}
+
+
+def test_unseen_gains_pair_items_within_their_family():
+    """Unseen ids repeat across families; pairing by id alone compared items from different families."""
+    before = [{"id": "unseen/algebra/1/0", "family": f, "ok": ok} for f, ok in (("coins", 1), ("ratio", 0))]
+    after = [{"id": "unseen/algebra/1/0", "family": f, "ok": ok} for f, ok in (("coins", 1), ("ratio", 0))]
+    assert loop.paired(before, after) == [0, 0]
+    assert loop.ratio_ci(before, after)[0] == 1.0

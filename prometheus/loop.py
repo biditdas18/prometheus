@@ -168,9 +168,14 @@ def scores(rows):
             "family": g(lambda r: f"{r['skill']}/{r['family']}")}
 
 
+def item_key(r):
+    # unseen ids repeat across families (unseen/algebra/1/0 exists once per family): pair on both
+    return r["id"], r.get("family")
+
+
 def paired(before, after):
-    b = {r["id"]: int(r["ok"]) for r in before}
-    return [int(r["ok"]) - b[r["id"]] for r in after]
+    b = {item_key(r): int(r["ok"]) for r in before}
+    return [int(r["ok"]) - b[item_key(r)] for r in after]
 
 
 def gains(before, after):
@@ -189,8 +194,8 @@ def gate_decision(accepted_dev, cand_dev, min_drop):
 
 def ratio_ci(ref, now, n=10000, seed=0):
     """now/ref score ratio on the same items, with a 95% paired bootstrap interval."""
-    b = {r["id"]: int(r["ok"]) for r in ref}
-    pairs = [(b[r["id"]], int(r["ok"])) for r in now]
+    b = {item_key(r): int(r["ok"]) for r in ref}
+    pairs = [(b[item_key(r)], int(r["ok"])) for r in now]
     rr = random.Random(seed)
     f = lambda ps: (sum(q for _, q in ps) / max(1, sum(p for p, _ in ps)))
     m = sorted(f(rr.choices(pairs, k=len(pairs))) for _ in range(n))
