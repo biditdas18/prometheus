@@ -6,7 +6,7 @@ Newest first. Numbers come from the ledgers under `runs/`; if this file and a le
 
 Exact billed spend from the RunPod billing API: $42.77 (pilot $2.75, smoke $2.00, main-run pods $38.02 including the two stopped seed-0 launches, setup, extraction and idle time), $0.77 over the about-$42 cap. Runner-logged cost of the ten completed main runs: $30.46. Per-cycle dollars now scale runner cost by 38.02 / 30.46.
 
-Pre-registered item-level bootstrap run from the per-item files (crossed over seeds and items, paired on id and family; family level for transfer); the item files reproduce every ledger score. No threshold verdict changed. Weaker than the ledger-only analysis: code-family transfer (family-level interval now includes zero) and late-cycle efficiency (intervals include zero from cycle 6 in C2 and cycle 5 in C4). Results in `docs/RESULTS_MAIN.md`; anonymised manuscript draft in `docs/paper/time2027_draft.md` (figures not yet rendered). Item files (150 MB) are kept locally, not committed.
+Pre-registered item-level bootstrap run from the per-item files (crossed over seeds and items, paired on id and family; family level for transfer); the item files reproduce every ledger score. No threshold verdict changed. Weaker than the ledger-only analysis: code-family transfer (family-level interval now includes zero) and late-cycle efficiency (intervals include zero from cycle 6 in C2 and cycle 5 in C4). Results in `docs/RESULTS_MAIN.md`; anonymised manuscript draft in `docs/paper/time2027_draft.md` (figures not yet rendered). Item files committed in `3a07187`.
 
 ## 2026-12-23 (main-run analysis)
 
