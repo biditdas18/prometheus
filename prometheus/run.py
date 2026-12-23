@@ -41,7 +41,9 @@ def main():
     backend = importlib.import_module(f".backend_{name}", __package__)
 
     root = Path("runs") / cfg["name"] / name
-    led, clock = root / "ledger.jsonl", root / "seconds_used.json"
+    # one pod per seed in the main run: per-seed files, so archives from all pods unpack into one tree without clashing
+    sfx = f"_seed{args.seeds[0]}" if args.seeds and len(args.seeds) == 1 else ""
+    led, clock = root / f"ledger{sfx}.jsonl", root / f"seconds_used{sfx}.json"
     root.mkdir(parents=True, exist_ok=True)
     ledger.verify(led)
     used = json.loads(clock.read_text()) if clock.exists() else {"seconds": 0.0, "usd": 0.0}
@@ -117,7 +119,8 @@ def main():
     save()
     ledger.append(led, "session_end", status=status, seconds=round(time.time() - t0), **cost(time.time() - t0))
     print(f"\n{status}; this session {(time.time() - t0) / 3600:.2f} h, total spend ${spent():.2f} of ${cfg['max_usd']}. Ledger: {led}")
-    sys.exit(status == "failed")
+    # 0 complete, 1 failed, 2 stopped by a cap or time limit, 3 deliberate interruption: scripts must not read a stop as success
+    sys.exit(0 if status == "complete" else 1 if status == "failed" else 3 if "deliberate interruption" in status else 2)
 
 
 if __name__ == "__main__":

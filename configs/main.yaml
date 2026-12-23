@@ -4,9 +4,9 @@ label: main
 models: [Qwen/Qwen2.5-1.5B-Instruct]
 seeds: [0, 1, 2, 3, 4]
 max_hours: 14
-max_usd: 6.0         # per pod
+max_usd: 5.0         # per pod; five pods x $5.00 plus prior spend stays under the $35 project cap with reserve
 project_cap_usd: 35.0
-prior_usd: 2.35      # raise by the smoke's spend before launching
+prior_usd: 3.36      # pilot $2.35 + smoke $1.01 as logged by the runner; replace with RunPod's billed total before launch
 assumed_watts: {mlx: 40, torch: 400}
 main:
   conditions: [C2, C4]

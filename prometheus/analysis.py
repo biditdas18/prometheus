@@ -27,7 +27,7 @@ def read(path):
 
 
 def load(root, label):
-    led = read(root / "ledger.jsonl")
+    led = [r for f in sorted(root.glob("ledger*.jsonl")) for r in read(f)]  # one ledger per pod in the main run
     runs = {}
     for d in sorted(root.glob(f"*/{label}_seed*")):
         seed = int(d.name.rsplit("seed", 1)[1])
@@ -158,6 +158,7 @@ def saturation(curve, fit_t=(1, 5), test_t=(6, 8)):
         pred = lambda ts: coef[0] + coef[1] * FORMS[form](ts, c)
         out[form] = {"params": {"a": round(float(coef[0]), 4), "b": round(float(coef[1]), 4), "c": np.round(np.atleast_1d(c), 4).tolist()},
                      "fit_rmse": round(math.sqrt(sse / len(tf)), 4),
+                     "nonlinear_parameter_at_grid_edge": bool(np.any(np.isin(np.atleast_1d(c), [np.min(GRID[form]), np.max(GRID[form])]))) if form != "logistic" else None,
                      "test_rmse": round(float(np.sqrt(((pred(tt) - y[tt.astype(int)]) ** 2).mean())), 4) if len(tt) else None,
                      "test_predictions": np.round(pred(tt), 4).tolist()}
     return out

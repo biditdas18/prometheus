@@ -63,7 +63,7 @@ Turn on Internet and a GPU, clone into `/kaggle/working`, install `requirements-
 
 ### Main run and its smoke
 
-`configs/smoke8.yaml` is the 8-cycle pipeline smoke (seed 999, labelled smoke, $3.00 cap); `configs/main.yaml` is the pre-registered run, one seed per pod (`--seeds N`). On a pod, `sh scripts/smoke8_pod.sh RATE` runs the smoke with one deliberate interruption and resume, the analysis, and a checksummed archive that it reopens and checks. Download the archive before terminating the pod.
+`configs/smoke8.yaml` is the 8-cycle pipeline smoke (seed 999, labelled smoke, $3.00 cap); `configs/main.yaml` is the pre-registered run, one seed per pod (`--seeds N`). On a pod, `sh scripts/pod_run.sh smoke8 RATE` (smoke, with one deliberate interruption and resume) or `sh scripts/pod_run.sh main RATE SEED` (one main seed) fetches the model once, runs offline, then writes a checksummed archive of the whole run folder, adapter weights included, and reopens it to check every file. It prints `ARCHIVE_OK` only for a complete run, otherwise `ARCHIVE_PARTIAL` and a non-zero exit. Download the archive and check its hash before terminating the pod.
 
 ```bash
 python -m prometheus.analysis runs/smoke8/torch smoke    # eta_t, transfer gap, thresholds, family bootstrap, saturation fits
