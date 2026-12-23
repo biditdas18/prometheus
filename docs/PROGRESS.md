@@ -2,6 +2,29 @@
 
 Newest first. Numbers come from the ledgers under `runs/`; if this file and a ledger disagree, the ledger is right.
 
+## 2026-12-23
+
+**Smoke (8 cycles, seed 999, one RTX 4090, run by Bidit on December 22): pipeline worked; extraction did not.** Ledger committed at `runs/smoke8/torch/ledger.jsonl`; chain verifies. Runner-logged spend $1.01 of the $3.00 ceiling at $0.89 per hour; RunPod's billed total, which includes setup, the failed resume and archiving, is higher and not yet recorded. Bidit confirmed no pod is charging.
+
+| Proof point | Result |
+|---|---|
+| 8 cycles, C2 and C4 | Pass: 16 cycle entries, final C0 and anchors present |
+| Disjointness | Pass: asserted at start and every cycle; exams 80 / unseen 128 / dev 200 |
+| Gate | Ran every C2 cycle; no rollback. Closest: cycle 7, dev -3.5 points (-7.5 to +0.5), interval touched zero, accepted. Quarantine was not exercised on the GPU; it is covered by the fake-model test only |
+| Pool cap | Bound from cycle 3 in both conditions |
+| Resume | Pass: interrupted after C2 cycle 3; rebuilt state equal to saved state for cycles 1 to 3 |
+| C0 at cycle 8 | Answers identical to cycle 0 on all three sets |
+| Guard | Armed: $3.00 run cap, $35 project cap, projection logged after every cycle |
+| Extraction | **Fail**: adapter weights were not extracted before termination; ledgers, logs, samples and analysis kept |
+
+**Failures during the smoke.** The first launch failed in `apply_chat_template` (jinja2 3.1.4 in the image). The first resume failed twice with Hugging Face 429 errors: transformers 5.27 turns on Hub kernels by default whenever the `kernels` package is installed, and looked up `kernels-community/rotary` when training started. The old pod script piped the runner through `tee`, which hid the failure, and printed ARCHIVE_OK. About 33 minutes passed between the failed resume and the successful one; that time is outside R_t.
+
+**Measured per cycle** (wall-clock; dollars at $0.89 per hour): C2 233 s mean (220 to 241), C4 229 s (221 to 242), about $0.057 per cycle. Evaluation took about 108 s, generation 60 s, training 19 s at 125 examples rising to 45 to 50 s once the cap bound at 300, model loading about 20 s. Cycle time was flat after cycle 2.
+
+**Fixes** (before any main-run launch): jinja2 pinned to 3.1.6 or newer; Hub kernels off (`USE_HUB_KERNELS=NO` and `use_kernels=False`) and every step after the model download offline; `scripts/pod_run.sh` replaces the smoke script, uses no pipes, distinguishes complete, failed, capped and interrupted runs by exit code, checks the ledger for every cycle, archives the whole run folder with adapter weights, and prints ARCHIVE_OK only for a complete run whose archive was reopened and checksum-verified. Single-seed runs now write `ledger_seedN.jsonl`, so the five pods' archives unpack into one tree. Main-run cap set to $5.00 per pod.
+
+**Caveat:** the smoke ran with Hub kernels on; the main run will not, so its timings and numerics differ slightly from the smoke.
+
 ## 2026-12-22
 
 **Main-run build finished; smoke not yet run; no GPU spend.** Bidit's instruction of December 22 asked for the 8-cycle smoke. It was not launched because the main-run conditions did not exist yet. Bidit then decided the five open design items (recorded as Amendment 1 in `docs/PRE_REGISTRATION.md`), and the build followed them.
