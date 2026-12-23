@@ -4,11 +4,14 @@ ponytail: plain transformers generate(), so each batch waits for its longest sam
 dominates cost in the main runs, replace generate() with vLLM behind the same method.
 """
 import gc
+import os
 import math
 import tempfile
 import time
 
 import numpy as np
+
+os.environ.setdefault("USE_HUB_KERNELS", "NO")  # no Hub kernel lookups: plain sdpa, and no rate limits across parallel pods
 import torch
 from peft import LoraConfig, PeftModel, get_peft_model
 from torch.utils.checkpoint import checkpoint
@@ -59,7 +62,7 @@ def preflight(repo, tokens=1536):
 class Model:
     def __init__(self, repo, adapter=None):
         self.tok = AutoTokenizer.from_pretrained(repo, padding_side="left")
-        self.model = AutoModelForCausalLM.from_pretrained(repo, dtype=DTYPE, attn_implementation="sdpa").to(DEV)
+        self.model = AutoModelForCausalLM.from_pretrained(repo, dtype=DTYPE, attn_implementation="sdpa", use_kernels=False).to(DEV)
         self.eos = sorted({self.tok.eos_token_id, *np.atleast_1d(self.model.generation_config.eos_token_id).tolist()})
         self.adapter = adapter
         if adapter:
