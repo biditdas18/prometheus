@@ -204,6 +204,144 @@ def report(root, label, conds=("C2", "C4"), threshold=0.20):
     return rep
 
 
+# ---------------------------------------------------------------- ledger-only analysis (all seeds)
+# Used when per-item files are not on hand: everything below comes from the per-seed ledgers.
+# Seed intervals are t-intervals over seeds (exam items are the same in every seed, so item noise is
+# not averaged away by seeds). "combined" adds a per-item standard error, taken from each seed's
+# item bootstrap or the binomial formula, without dividing it by the number of seeds: conservative.
+
+T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262}
+
+
+def seed_ci(vals, item_se=0.0):
+    v = np.array(vals, dtype=float)
+    m, n = float(v.mean()), len(v)
+    sd = float(v.std(ddof=1)) if n > 1 else 0.0
+    h = T975.get(n - 1, 1.96) * sd / math.sqrt(n) if n > 1 else float("nan")
+    hc = math.sqrt((T975.get(n - 1, 1.96) * sd / math.sqrt(n)) ** 2 + (1.96 * item_se) ** 2) if n > 1 else float("nan")
+    r = lambda x: round(x, 4)
+    return {"mean": r(m), "seed_sd": r(sd), "seed_95": [r(m - h), r(m + h)], "combined_95": [r(m - hc), r(m + hc)], "per_seed": [r(x) for x in v]}
+
+
+def item_se(ci):
+    return (ci[2] - ci[1]) / (2 * 1.96)
+
+
+def load_ledgers(paths):
+    runs = {}
+    for f in paths:
+        rows = [json.loads(l) for l in open(f)]
+        seed = next(r["seed"] for r in rows if r["event"] == "cycle")
+        base = {r["split"]: r["scores"] for r in rows if r["event"] == "eval_base"}
+        cyc = {}
+        for r in rows:
+            if r["event"] == "cycle":
+                cyc.setdefault(r["condition"], {})[r["cycle"]] = r
+        runs[seed] = {"base": base, "cycles": cyc, "rows": rows}
+    return runs
+
+
+def from_ledgers(paths, billed_main=None, threshold=0.20):
+    runs = load_ledgers(paths)
+    seeds = sorted(runs)
+    conds = sorted({c for r in runs.values() for c in r["cycles"]})
+    T = min(max(r["cycles"][c]) for r in runs.values() for c in conds)
+    runner_total = sum(next(x["usd_cumulative"] for x in reversed(r["rows"]) if x["event"] == "session_end") for r in runs.values())
+    k = billed_main / runner_total if billed_main else 1.0
+    overhead = {s: sum(x.get("usd", 0) for x in r["rows"] if x["event"] in ("headroom", "eval_base", "preflight")) for s, r in runs.items()}
+    out = {"seeds": seeds, "cycles": T, "runner_usd_total": round(runner_total, 2), "billed_main_usd": billed_main, "billed_over_runner": round(k, 4),
+           "cost_note": "cycle cost = runner wall-clock cost of the cycle x billed/runner; base evaluation and headroom split equally between conditions; final C0 and anchors excluded",
+           "conditions": {}}
+    curves = {}
+    for c in conds:
+        C = {s: [runs[s]["base"]["exam"]["all"]] + [runs[s]["cycles"][c][t]["scores"]["exam"]["all"] for t in range(1, T + 1)] for s in seeds}
+        U = {s: [runs[s]["base"]["unseen"]["all"]] + [runs[s]["cycles"][c][t]["scores"]["unseen"]["all"] for t in range(1, T + 1)] for s in seeds}
+        R = {s: [k * runs[s]["cycles"][c][t]["usd"] for t in range(1, T + 1)] for s in seeds}
+        G = {s: [runs[s]["cycles"][c][t]["gpu_hours"] for t in range(1, T + 1)] for s in seeds}
+        G = {s: [sum(g.values()) for g in v] for s, v in G.items()}
+        cum = {s: list(np.cumsum([k * overhead[s] / len(conds)] + R[s])) for s in seeds}
+        curves[c] = (C, U, cum)
+        n_exam = 8 * runs[seeds[0]]["rows"][0]["config"]["main"]["n_exam"]
+        eta = {s: [(C[s][t] - C[s][t - 1]) / R[s][t - 1] for t in range(1, T + 1)] for s in seeds}
+        eta_gpu = {s: [(C[s][t] - C[s][t - 1]) / G[s][t - 1] for t in range(1, T + 1)] for s in seeds}
+        cumeff = {s: [(C[s][t] - C[s][0]) / sum(R[s][:t]) for t in range(1, T + 1)] for s in seeds}
+        TOK = {s: [sum(runs[s]["cycles"][c][t]["tokens"].values()) / 1e6 for t in range(1, T + 1)] for s in seeds}
+        TR = {s: [k * runs[s]["cycles"][c][t]["usd_by_phase"]["training"] for t in range(1, T + 1)] for s in seeds}
+        eta_tok = {s: [(C[s][t] - C[s][t - 1]) / TOK[s][t - 1] for t in range(1, T + 1)] for s in seeds}
+        eta_train = {s: [(C[s][t] - C[s][t - 1]) / TR[s][t - 1] for t in range(1, T + 1)] for s in seeds}
+        last = lambda s, key: runs[s]["cycles"][c][T]["gain"][key]["pooled"]
+        # the ledger's unseen gains paired items by id alone, and unseen ids repeat across families
+        # (fixed in loop.item_key after the main run): unseen gains here are score differences
+        n_un = 64 * runs[seeds[0]]["rows"][0]["config"]["main"]["n_unseen"]
+        un_skill = lambda s, sk: runs[s]["cycles"][c][T]["scores"]["unseen"]["skill"][sk] - runs[s]["base"]["unseen"]["skill"][sk]
+        bin_se = lambda p, n: math.sqrt(2 * p * (1 - p) / n)  # unpaired, conservative
+        fams = sorted(runs[seeds[0]]["base"]["unseen"]["family"])
+        famgain = {f: [runs[s]["cycles"][c][T]["scores"]["unseen"]["family"][f] - runs[s]["base"]["unseen"]["family"][f] for s in seeds] for f in fams}
+        rng = np.random.default_rng(0)
+        g = np.array([famgain[f] for f in fams])  # families x seeds
+        boots = {}
+        for name, idx in (("all", range(len(fams))), ("algebra", [i for i, f in enumerate(fams) if f.startswith("algebra")]), ("code", [i for i, f in enumerate(fams) if f.startswith("code")])):
+            idx = list(idx)
+            draws = [g[np.ix_(rng.choice(idx, len(idx)), rng.integers(0, len(seeds), len(seeds)))].mean() for _ in range(B)]
+            boots[name] = {"mean": round(float(g[idx].mean()), 4), "family_and_seed_bootstrap_95": [round(float(np.percentile(draws, q)), 4) for q in (2.5, 97.5)]}
+        lofo = {f: round(float(np.delete(g, i, axis=0).mean()), 4) for i, f in enumerate(fams)}
+        gates = [runs[s]["cycles"][c][t]["gate"] for s in seeds for t in range(1, T + 1) if runs[s]["cycles"][c][t]["gate"]]
+        anchors = {s: next(x for x in runs[s]["rows"] if x["event"] == "anchors_final" and x["condition"] == c) for s in seeds}
+        out["conditions"][c] = {
+            "C_exam": [seed_ci([C[s][t] for s in seeds], math.sqrt(C[seeds[0]][t] * (1 - C[seeds[0]][t]) / n_exam)) for t in range(T + 1)],
+            "C_exam_by_skill_final": {sk: seed_ci([runs[s]["cycles"][c][T]["scores"]["exam"]["skill"][sk] for s in seeds]) for sk in ("algebra", "code")},
+            "C_unseen": [seed_ci([U[s][t] for s in seeds], math.sqrt(U[seeds[0]][t] * (1 - U[seeds[0]][t]) / n_un)) for t in range(T + 1)],
+            "eta_usd": [seed_ci([eta[s][t] for s in seeds]) for t in range(T)],
+            "eta_gpu_hour": [seed_ci([eta_gpu[s][t] for s in seeds]) for t in range(T)],
+            "eta_million_tokens": [seed_ci([eta_tok[s][t] for s in seeds]) for t in range(T)],
+            "eta_train_only_usd": [seed_ci([eta_train[s][t] for s in seeds]) for t in range(T)],
+            "cumulative_efficiency_usd": [seed_ci([cumeff[s][t] for s in seeds]) for t in range(T)],
+            "cumulative_usd": [seed_ci([cum[s][t] for s in seeds]) for t in range(T + 1)],
+            "cycle_usd": seed_ci([sum(R[s]) / T for s in seeds]),
+            "exam_gain_final": seed_ci([last(s, "exam_vs_base")[0] for s in seeds], float(np.mean([item_se(last(s, "exam_vs_base")) for s in seeds]))),
+            "unseen_gain_final": seed_ci([U[s][T] - U[s][0] for s in seeds], bin_se(U[seeds[0]][0], n_un)),
+            "unseen_gain_final_by_skill": {sk: seed_ci([un_skill(s, sk) for s in seeds], bin_se(runs[seeds[0]]["base"]["unseen"]["skill"][sk], n_un // 2)) for sk in ("algebra", "code")},
+            "transfer_gap_final": seed_ci([(C[s][T] - C[s][0]) - (U[s][T] - U[s][0]) for s in seeds]),
+            "unseen_family_gain_final": {f: seed_ci(v) for f, v in famgain.items()},
+            "unseen_family_bootstrap": boots, "leave_one_family_out": lofo, "lofo_range": [min(lofo.values()), max(lofo.values())],
+            "retention_dev_vs_cycle1": {t: seed_ci([runs[s]["cycles"][c][t]["retention"]["dev_vs_cycle1"][0] for s in seeds]) for t in (4, 8)},
+            "retention_exam_vs_cycle1_descriptive": {t: seed_ci([runs[s]["cycles"][c][t]["retention"]["exam_vs_cycle1_descriptive"][0] for s in seeds]) for t in (4, 8)},
+            "dev_change_from_previous_accepted": [seed_ci([runs[s]["cycles"][c][t]["retention"]["dev_change_from_previous_accepted"][0] for s in seeds]) for t in range(2, T + 1)],
+            "dev_change_from_peak_accepted": [seed_ci([runs[s]["cycles"][c][t]["retention"]["dev_change_from_peak_accepted"][0] for s in seeds]) for t in range(2, T + 1)],
+            "anchors_gain": {sk: seed_ci([anchors[s]["gain"][sk][0] for s in seeds], float(np.mean([item_se(anchors[s]["gain"][sk]) for s in seeds]))) for sk in ("pooled", "algebra", "code")},
+            "anchors_base": runs[seeds[0]]["rows"] and next(x for x in runs[seeds[0]]["rows"] if x["event"] == "anchors_final")["base"],
+            "decisions": {s: [runs[s]["cycles"][c][t]["decision"] for t in range(1, T + 1)] for s in seeds},
+            "gate": None if not gates else {"cycles": len(gates), "rollbacks": sum(r["decision"] == "rollback" for s in seeds for r in runs[s]["cycles"][c].values()),
+                                             "min_diff": min(x["diff"][0] for x in gates), "diffs_below_minus_2pts": sum(x["diff"][0] < -0.02 for x in gates),
+                                             "intervals_wholly_below_zero": sum(x["diff"][2] < 0 for x in gates),
+                                             "median_interval_halfwidth": round(float(np.median([(x["diff"][2] - x["diff"][1]) / 2 for x in gates])), 4)},
+            "saturation_seed_mean": saturation([float(np.mean([C[s][t] for s in seeds])) for t in range(T + 1)]),
+            "saturation_per_seed_best_test_form": {s: min((v for v in saturation(C[s]).items()), key=lambda kv: kv[1]["test_rmse"])[0] for s in seeds},
+            "pool_cap_bound_from_cycle": {s: next((t for t in range(1, T + 1) if runs[s]["cycles"][c][t]["pool"]["cap_bound"]), None) for s in seeds},
+            "study_pass_rate": [seed_ci([runs[s]["cycles"][c][t]["study"]["pass_rate"] for s in seeds]) for t in range(1, T + 1)],
+        }
+    if "C2" in conds and "C4" in conds:
+        d = lambda f: seed_ci([f(s, "C2") - f(s, "C4") for s in seeds])
+        e2 = [(curves["C2"][0][s][T] - curves["C2"][0][s][0]) / (curves["C2"][2][s][T] - curves["C2"][2][s][0]) for s in seeds]
+        e4 = [(curves["C4"][0][s][T] - curves["C4"][0][s][0]) / (curves["C4"][2][s][T] - curves["C4"][2][s][0]) for s in seeds]
+        out["C2_minus_C4"] = {
+            "exam_final": d(lambda s, c: curves[c][0][s][T]), "unseen_final": d(lambda s, c: curves[c][1][s][T]),
+            "exam_by_cycle": [d(lambda s, c, t=t: curves[c][0][s][t]) for t in range(1, T + 1)],
+            "cumulative_usd_final": d(lambda s, c: curves[c][2][s][T]),
+            "cumulative_efficiency_ratio_minus_1": seed_ci([a / b - 1 for a, b in zip(e2, e4)]),
+            "threshold_20pct_met": bool(np.mean(e2) / np.mean(e4) - 1 >= threshold),
+            "seeds_C2_ahead_exam_final": sum(curves["C2"][0][s][T] > curves["C4"][0][s][T] for s in seeds),
+            "seeds_tied_exam_final": sum(curves["C2"][0][s][T] == curves["C4"][0][s][T] for s in seeds),
+        }
+    return out
+
+
+if __name__ == "__main__" and sys.argv[1] == "--ledgers":
+    billed = float(sys.argv[2])
+    out = from_ledgers(sys.argv[3:], billed_main=billed)
+    print(json.dumps(out, indent=1))
+    sys.exit()
+
 if __name__ == "__main__":
     root, label = Path(sys.argv[1]), sys.argv[2]
     out = report(root, label)
