@@ -2,6 +2,10 @@
 
 Newest first. Numbers come from the ledgers under `runs/`; if this file and a ledger disagree, the ledger is right.
 
+## 2026-12-23 (main-run analysis)
+
+Ledger-only analysis of all five seeds in `docs/RESULTS_MAIN.md` (numbers in `results/main-2026-12-22/analysis_all_seeds.json`); manuscript outline in `docs/TIME_OUTLINE.md`. Exam +30.1 (C2) and +28.5 (C4) points over 8 cycles; eta_t falls from about 0.34 to near zero per billed dollar by cycles 6 to 8; C2 against C4 efficiency -2% (seed 95% -16% to +12%), threshold failed; unseen +2.4 and +2.9 points pooled, family-level interval includes zero, threshold failed; retention 1.17 and 1.15, met; anchors unchanged within about 2 points; gate 0 rollbacks in 40 decisions. Defect found: the ledger's unseen gains paired items by an id that repeats across families; analysis uses score differences, and `loop.item_key` fixes pairing for future runs. Pending: per-item files for the hierarchical bootstrap, and the RunPod console total.
+
 ## 2026-12-23 (main run)
 
 **Main run complete: five seeds (0 to 4), C2 and C4, 8 cycles each, from commit `69b5375`.** All five ledger chains verify; each has 16 cycle entries. Every one of the 40 C2 cycles was accepted: the gate never rejected. Every pod ended ARCHIVE_OK; full archives with adapter weights (about 1.1 GB each) are held off-repo with SHA-256 values in `results/main-2026-12-22/MANIFEST.json`. Ledgers, logs, per-cycle state and usage are in `results/main-2026-12-22/ledgers_logs/`.
