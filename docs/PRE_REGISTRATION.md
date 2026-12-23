@@ -92,3 +92,25 @@ Why it was open: the kill criterion refers to a 2-seed smoke for variance, while
 
 ### Amendment 1 note, December 23, 2026 (before any main-run data)
 The first seed-0 launch stopped before cycle 1 because the disjointness check found one prompt in both the sealed practised exam and the dev set (`exam/algebra/1/24` and `dev/algebra/1/300017`, a level-1 number puzzle). Both sets draw from the study families on separate random streams, and small level-1 templates can repeat. The dev set now skips any prompt already in the exam, as Amendment 1 already required ("disjoint ... from the sealed practised exam"). Effect: the main-run dev set keeps 600 problems at 75 per skill and level; one item is replaced (`dev/algebra/1/300017` by `dev/algebra/1/300075`). The exam and unseen sets are unchanged, and the smoke's three sets are byte-identical to those its ledger recorded. No model had been evaluated on the main-run sets.
+
+---
+
+## Amendment 2, December 22, 2026: total budget cap raised from $35 to about $42
+
+Recorded December 23, 2026, after the main run had completed (all five seeds, C2 and C4, 8 cycles). The decisions below were made on December 22 and 23 while the run was in progress; this text was drafted then and committed here before any analysis of the main run.
+
+The pre-registration set a $35 total hard cap, costed from the pilot ledger and the 8-cycle smoke projection, with a $5 per-pod guard for the main run.
+
+On December 22, 2026, main seed 0 was launched alone under that guard, with seeds 1 to 4 conditional on the first C2 cycle projecting under $5 per pod. C2 cycle 1 completed and was accepted in 26.2 minutes. The runner then projected $6.74 per pod for all 16 cycles, above the $5 guard, and stopped cleanly with state saved and the partial archive extracted and checksum-verified. Seeds 1 to 4 did not launch.
+
+The measured cycle cost, not any result, is what exceeded the projection. At the point of the decision, the only main-run outcome seen was seed 0 C2 cycle 1 exam scores (algebra 0.873, code 0.71, against base 0.737 and 0.517). No other seed, condition, or cycle had run, and no C2 versus C4 comparison existed.
+
+Decision, December 22, 2026, about 11:46pm CST: raise the total cap from $35 to about $42 and the per-pod guard from $5 to $7, and run all five seeds. The alternatives were cutting seeds or cycles, which would have weakened the pre-registered design, or stopping after one partial seed. Design integrity was chosen over the original cap, and the raise is recorded here rather than absorbed silently.
+
+Accounting at the decision: prior billed spend about $6.14 (pilot, smoke, and the two stopped seed 0 launches). Projected main run about $33.70 at $6.74 per pod across five pods, for a projected total of about $40 to $41 including setup overhead, inside the raised cap. Seed 0 restarted fresh alongside seeds 1 to 4 rather than resuming from cycle 1, because there was no clean route to upload the partial archive back to a pod; same seed and design, cycle 1 repeated, about $0.65 extra, counted in the total.
+
+What did not change: model, conditions C0/C2/C4, seeds 0 to 4, 8 cycles, problem sets, gate rule, curriculum, pool cap, measures, and thresholds. The dollar frontier in the paper reports actual billed cost including setup, failures, and the repeated cycle, not runner-logged time alone.
+
+Addendum, December 23, 2026, recorded before analysis: seed 1 ran slower than the other pods and stopped after C2 cycle 1 with a projection of $7.07 against its $7.00 guard, state saved and archive verified on the pod. At about 1:35am CST its guard alone was raised to $7.50 and it resumed in place on the same pod, so no completed work was lost or repaid; worst-case total at that point was about $41.50. By then, C2 exam scores through cycle 3 or 4 had been seen for seeds 0, 2, 3, and 4; no C4 cycle had completed, no C2 versus C4 comparison existed, and no analysis had been run. The reason for the raise was measured pod speed, not any result.
+
+Closing accounting, December 23, 2026: all five seeds finished C2 and C4, 8 cycles each, ARCHIVE_OK, full archives with weights extracted and sha256-verified, all pods terminated, zero charging. Runner-logged main spend was $30.46 (seed 0 $5.70, seed 1 $6.67, seed 2 $6.24, seed 3 $6.25, seed 4 $5.60), about $36.60 including the prior $6.14. Billed by pod age at $0.89 per hour, including idle and extraction time, the project total is estimated at about $42.1 to $42.3, slightly over the about-$42 cap; the exact billed total from the RunPod console replaces this estimate in the paper's dollar frontier. RunPod's low-balance notice at 7:24am CST showed $4.73 remaining, so no further loading was needed.

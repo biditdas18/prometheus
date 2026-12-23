@@ -2,6 +2,14 @@
 
 Newest first. Numbers come from the ledgers under `runs/`; if this file and a ledger disagree, the ledger is right.
 
+## 2026-12-23 (main run)
+
+**Main run complete: five seeds (0 to 4), C2 and C4, 8 cycles each, from commit `69b5375`.** All five ledger chains verify; each has 16 cycle entries. Every one of the 40 C2 cycles was accepted: the gate never rejected. Every pod ended ARCHIVE_OK; full archives with adapter weights (about 1.1 GB each) are held off-repo with SHA-256 values in `results/main-2026-12-22/MANIFEST.json`. Ledgers, logs, per-cycle state and usage are in `results/main-2026-12-22/ledgers_logs/`.
+
+**Cap raised (Amendment 2).** Seed 0, launched alone under the $5 guard, projected $6.74 per pod after C2 cycle 1 and stopped cleanly. The project cap went from $35 to about $42 and the per-pod guard to $7; seed 0 restarted fresh alongside seeds 1 to 4. Seed 1 stopped after its C2 cycle 1 at a $7.07 projection; its guard alone went to $7.50 and it resumed in place. `configs/main.yaml` now holds the as-run caps.
+
+**Spend.** Runner-logged main run $30.46 (seed 0 $5.70, seed 1 $6.67, seed 2 $6.24, seed 3 $6.25, seed 4 $5.60); prior billed spend $6.14; runner-logged total about $36.60. Billed estimate by pod age about $42.1 to $42.3, slightly over the about-$42 cap; the exact RunPod console figure is still to be recorded and replaces this estimate in the dollar frontier.
+
 ## 2026-12-23
 
 **Smoke (8 cycles, seed 999, one RTX 4090, run by Bidit on December 22): pipeline worked; extraction did not.** Ledger committed at `runs/smoke8/torch/ledger.jsonl`; chain verifies. Runner-logged spend $1.01 of the $3.00 ceiling at $0.89 per hour; RunPod's billed total, which includes setup, the failed resume and archiving, is higher and not yet recorded. Bidit confirmed no pod is charging.
