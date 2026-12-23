@@ -336,6 +336,119 @@ def from_ledgers(paths, billed_main=None, threshold=0.20):
     return out
 
 
+# ---------------------------------------------------------------- item-level analysis (all seeds)
+# Pre-registered hierarchical bootstrap. Every seed sees the same evaluation items, so seeds and items
+# are crossed: each draw resamples seeds with replacement and one common set of items (unseen: families
+# within each skill, then items within each family), and applies the item draw to every resampled seed.
+
+def item_matrix(files, keys=None):
+    """files: one jsonl per seed. Returns keys and a seeds x items 0/1 array, paired on (id, family)."""
+    rows = [{(r["id"], r.get("family")): int(r["ok"]) for r in map(json.loads, open(f))} for f in files]
+    keys = keys or sorted(rows[0])
+    assert all(set(r) == set(keys) for r in rows), "item sets differ across seeds"
+    return keys, np.array([[r[k] for k in keys] for r in rows], dtype=float)
+
+
+def from_items(item_root, ledger_paths, billed_main, B=2000, seed=0):
+    runs = load_ledgers(ledger_paths)
+    seeds = sorted(runs)
+    T = 8
+    item_root = Path(item_root)
+    d = lambda s: item_root / f"seed{s}/runs/main/torch/Qwen2.5-1.5B-Instruct/main_seed{s}"
+    runner_total = sum(next(x["usd_cumulative"] for x in reversed(r["rows"]) if x["event"] == "session_end") for r in runs.values())
+    k = billed_main / runner_total
+    M, keys = {}, {}
+    for split in ("exam", "dev", "unseen"):
+        keys[split], base = item_matrix([d(s) / "base" / f"{split}.jsonl" for s in seeds])
+        for c in ("C2", "C4"):
+            M[c, split] = [base] + [item_matrix([d(s) / c / f"cycle_{t}" / f"{split}.jsonl" for s in seeds], keys[split])[1] for t in range(1, T + 1)]
+    ka, abase = item_matrix([d(s) / "base" / "anchors.jsonl" for s in seeds])
+    anc = {c: item_matrix([Path(str(d(s)).replace("item_files", "ledgers_logs")) / c / "anchors_final.jsonl" for s in seeds], ka)[1] for c in ("C2", "C4")}
+    # the item files must reproduce the ledger's scores exactly
+    for c in ("C2", "C4"):
+        for split in ("exam", "dev", "unseen"):
+            for t in range(1, T + 1):
+                led = np.array([runs[s]["cycles"][c][t]["scores"]["dev_candidate" if split == "dev" else split]["all"] for s in seeds])
+                assert np.allclose(M[c, split][t].mean(1), led, atol=6e-5), (c, split, t)
+    R = {c: np.array([[k * runs[s]["cycles"][c][t]["usd"] for t in range(1, T + 1)] for s in seeds]) for c in ("C2", "C4")}
+    over = np.array([k * sum(x.get("usd", 0) for x in runs[s]["rows"] if x["event"] in ("headroom", "eval_base", "preflight")) / 2 for s in seeds])
+
+    fam = np.array([f"{a[0].split('/')[1]}/{a[1]}" for a in keys["unseen"]])
+    fams = {sk: sorted({f for f in fam if f.startswith(sk)}) for sk in ("algebra", "code")}
+    fidx = {f: np.where(fam == f)[0] for f in set(fam)}
+    sk_of = {i: ("algebra" if f.startswith("algebra") else "code") for i, f in enumerate(fam)}
+
+    def stats(si, ix):
+        """All statistics for one draw: si = seed indices, ix = item indices per split (None = all)."""
+        g = lambda c, split, t: M[c, split][t][si][:, ix[split]] if ix[split] is not None else M[c, split][t][si]
+        out = {}
+        for c in ("C2", "C4"):
+            C = np.array([g(c, "exam", t).mean(1) for t in range(T + 1)])            # cycles x seeds
+            U = np.array([g(c, "unseen", t).mean(1) for t in range(T + 1)])
+            Dv = np.array([g(c, "dev", t).mean(1) for t in range(T + 1)])
+            r = R[c][si].T                                                             # cycles x seeds
+            cum = over[si] + r.sum(0)
+            uix = ix["unseen"] if ix["unseen"] is not None else np.arange(len(fam))
+            usk = lambda sk, t: M[c, "unseen"][t][si][:, uix[[sk_of[i] == sk for i in uix]]].mean(1)
+            a0, a1 = abase[si], anc[c][si]
+            aix = ix["anchors"] if ix["anchors"] is not None else np.arange(len(ka))
+            out[c] = {"exam": C.mean(1), "unseen": U.mean(1), "dev": Dv.mean(1),
+                      "eta": ((C[1:] - C[:-1]) / r).mean(1), "cumeff": ((C[1:] - C[0]) / np.cumsum(r, 0)).mean(1),
+                      "exam_gain": (C[T] - C[0]).mean(), "unseen_gain": (U[T] - U[0]).mean(),
+                      "unseen_gain_algebra": (usk("algebra", T) - usk("algebra", 0)).mean(), "unseen_gain_code": (usk("code", T) - usk("code", 0)).mean(),
+                      "gap": ((C[T] - C[0]) - (U[T] - U[0])).mean(),
+                      "ret_dev_4": (Dv[4] / Dv[1]).mean(), "ret_dev_8": (Dv[8] / Dv[1]).mean(),
+                      "dev_change_from_peak_8": (Dv[8] - Dv[1:8].max(0)).mean(),
+                      "anchor_gain": (a1[:, aix] - a0[:, aix]).mean(),
+                      **{f"anchor_gain_{n}": (a1[:, aix][:, [ka[j][1] == n for j in aix]] - a0[:, aix][:, [ka[j][1] == n for j in aix]]).mean() for n in ("gsm8k", "mbpp")},
+                      "_eff": (C[T] - C[0]) / (cum - over[si])}
+        e2, e4 = out["C2"].pop("_eff"), out["C4"].pop("_eff")
+        out["C2_minus_C4"] = {"exam": out["C2"]["exam"][1:] - out["C4"]["exam"][1:], "unseen_8": out["C2"]["unseen"][T] - out["C4"]["unseen"][T],
+                              "efficiency_ratio_minus_1": (e2 / e4 - 1).mean(), "pooled_efficiency_ratio_minus_1": e2.mean() / e4.mean() - 1}
+        return out
+
+    n = {s: M["C2", s][0].shape[1] for s in ("exam", "dev")}
+    point = stats(np.arange(len(seeds)), {"exam": None, "dev": None, "unseen": None, "anchors": None})
+    rng = np.random.default_rng(seed)
+
+    def unseen_draw(fam_level):
+        if not fam_level:
+            return rng.integers(0, len(fam), len(fam))
+        return np.concatenate([rng.choice(fidx[f], len(fidx[f])) for sk in fams for f in rng.choice(fams[sk], len(fams[sk]))])
+
+    designs = {"seed_only": lambda: (rng.integers(0, 5, 5), {"exam": None, "dev": None, "unseen": None, "anchors": None}),
+               "item_only": lambda: (np.arange(5), {"exam": rng.integers(0, n["exam"], n["exam"]), "dev": rng.integers(0, n["dev"], n["dev"]),
+                                                    "unseen": unseen_draw(False), "anchors": rng.integers(0, len(ka), len(ka))}),
+               "seed_and_item": lambda: (rng.integers(0, 5, 5), {"exam": rng.integers(0, n["exam"], n["exam"]), "dev": rng.integers(0, n["dev"], n["dev"]),
+                                                                 "unseen": unseen_draw(False), "anchors": rng.integers(0, len(ka), len(ka))}),
+               "seed_family_item": lambda: (rng.integers(0, 5, 5), {"exam": rng.integers(0, n["exam"], n["exam"]), "dev": rng.integers(0, n["dev"], n["dev"]),
+                                                                    "unseen": unseen_draw(True), "anchors": rng.integers(0, len(ka), len(ka))})}
+
+    def flat(o, pre=""):
+        for kk, v in o.items():
+            if isinstance(v, dict):
+                yield from flat(v, f"{pre}{kk}.")
+            elif np.ndim(v):
+                for j, x in enumerate(v):
+                    yield f"{pre}{kk}[{j}]", float(x)
+            else:
+                yield pre + kk, float(v)
+
+    pt = dict(flat(point))
+    res = {"billed_main_usd": billed_main, "runner_usd_total": round(runner_total, 2), "billed_over_runner": round(k, 4), "B": B,
+           "design": "crossed bootstrap: seeds with replacement, one common item draw per replicate applied to all seeds; seed_family_item also resamples unseen families within skill",
+           "point": {kk: round(v, 4) for kk, v in pt.items()}, "ci95": {}}
+    for name, draw in designs.items():
+        reps = [dict(flat(stats(*draw()))) for _ in range(B)]
+        res["ci95"][name] = {kk: [round(float(np.percentile([r[kk] for r in reps], 2.5)), 4), round(float(np.percentile([r[kk] for r in reps], 97.5)), 4)] for kk in pt}
+    return res
+
+
+if __name__ == "__main__" and sys.argv[1] == "--items":
+    out = from_items(sys.argv[2], sys.argv[4:], billed_main=float(sys.argv[3]))
+    print(json.dumps(out, indent=1))
+    sys.exit()
+
 if __name__ == "__main__" and sys.argv[1] == "--ledgers":
     billed = float(sys.argv[2])
     out = from_ledgers(sys.argv[3:], billed_main=billed)
