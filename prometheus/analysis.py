@@ -289,6 +289,8 @@ def from_ledgers(paths, billed_main=None, threshold=0.20):
         anchors = {s: next(x for x in runs[s]["rows"] if x["event"] == "anchors_final" and x["condition"] == c) for s in seeds}
         out["conditions"][c] = {
             "C_exam": [seed_ci([C[s][t] for s in seeds], math.sqrt(C[seeds[0]][t] * (1 - C[seeds[0]][t]) / n_exam)) for t in range(T + 1)],
+            "C_exam_by_level": {lv: [seed_ci([runs[s]["base"]["exam"]["level"][lv] for s in seeds] if t == 0 else [runs[s]["cycles"][c][t]["scores"]["exam"]["level"][lv] for s in seeds]) for t in range(T + 1)]
+                                for lv in sorted(runs[seeds[0]]["base"]["exam"]["level"])},
             "C_exam_by_skill_final": {sk: seed_ci([runs[s]["cycles"][c][T]["scores"]["exam"]["skill"][sk] for s in seeds]) for sk in ("algebra", "code")},
             "C_unseen": [seed_ci([U[s][t] for s in seeds], math.sqrt(U[seeds[0]][t] * (1 - U[seeds[0]][t]) / n_un)) for t in range(T + 1)],
             "eta_usd": [seed_ci([eta[s][t] for s in seeds]) for t in range(T)],
