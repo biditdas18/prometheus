@@ -25,6 +25,8 @@ Newest first. Numbers come from the ledgers under `runs/`; if this file and a le
 
 **Caveat:** the smoke ran with Hub kernels on; the main run will not, so its timings and numerics differ slightly from the smoke.
 
+**Seed 0, first main launch: stopped before cycle 1 by the disjointness check** (one level-1 prompt in both exam and dev at main-run sizes; smoke sizes had no collision). Runner spend $0.14, logged as failed-launch spend outside R_t; pod terminated, partial archive verified. Fix: dev skips exam prompts; one dev item changes (Amendment 1 note of December 23). A test now builds the exams at the configured main and smoke sizes and runs the check; it fails on the old code.
+
 ## 2026-12-22
 
 **Main-run build finished; smoke not yet run; no GPU spend.** Bidit's instruction of December 22 asked for the 8-cycle smoke. It was not launched because the main-run conditions did not exist yet. Bidit then decided the five open design items (recorded as Amendment 1 in `docs/PRE_REGISTRATION.md`), and the build followed them.
