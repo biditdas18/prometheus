@@ -1,182 +1,216 @@
 # Main run results (December 22 to 23, 2026)
 
-Qwen2.5-1.5B-Instruct, LoRA, one RTX 4090 per seed, seeds 0 to 4, conditions C0 (frozen), C2 (adaptive curriculum, dev gate, quarantine) and C4 (uniform curriculum, no gate), 8 cycles each, runner commit `69b5375`. Pre-registration: `docs/PRE_REGISTRATION.md` with Amendments 1 and 2 (Amendment 2 committed as `9ffa4f3` before this analysis).
+**Setup.**
+- **Model and training:** Qwen2.5-1.5B-Instruct, trained with LoRA, on one RTX 4090 per seed.
+- **Runs:** seeds 0 to 4, 8 cycles each, runner commit `69b5375`.
+- **Conditions:**
+  - C0: the frozen base model.
+  - C2: adaptive curriculum, dev gate and quarantine.
+  - C4: uniform curriculum and no gate.
+- **Pre-registration:** `docs/PRE_REGISTRATION.md`, with Amendments 1 and 2. Amendment 2 was committed as `9ffa4f3`, before any analysis.
 
-Source: the five per-seed ledgers in `results/main-2026-12-22/ledgers_logs/`, all hash chains verified, 16 cycle entries each. Numbers: `results/main-2026-12-22/analysis_all_seeds.json`, produced by
+**Sources.**
+- Ledgers: the five per-seed ledgers in `results/main-2026-12-22/ledgers_logs/`. All hash chains verify, and each ledger has 16 cycle entries.
+- Item files: one file per seed, condition, cycle and set in `results/main-2026-12-22/item_files/`, extracted from the checksum-verified full archives.
+- Agreement: the item files reproduce every exam, dev and unseen score in the ledgers.
 
-    python -m prometheus.analysis --ledgers 36.06 results/main-2026-12-22/ledgers_logs/seed*/runs/main/torch/ledger_seed*.jsonl
+**Outputs.**
+- `results/main-2026-12-22/analysis_item_level.json`: the pre-registered item-level bootstrap.
+- `results/main-2026-12-22/analysis_all_seeds.json`: the seed-level summaries and the dollar frontier.
 
-## How the intervals are built, and what they leave out
+```
+python -m prometheus.analysis --items results/main-2026-12-22/item_files 38.02 results/main-2026-12-22/ledgers_logs/seed*/runs/main/torch/ledger_seed*.jsonl
+python -m prometheus.analysis --ledgers 38.02 results/main-2026-12-22/ledgers_logs/seed*/runs/main/torch/ledger_seed*.jsonl
+```
 
-- **Seed interval:** t-interval over the five seeds (4 degrees of freedom). This is the seed-to-seed variation Bidit asked for. All conditions see the same exam items, so seed intervals do not include item-sampling noise.
-- **Combined interval:** seed interval widened by one item standard error, added in quadrature and not divided by the number of seeds. This is conservative. For the exam and dev it uses each seed's paired item bootstrap from the ledger; for unseen it uses an unpaired binomial error (see the defect below).
-- **Not done yet:** the pre-registered hierarchical bootstrap that resamples seeds and then items needs the per-item files (`exam/dev/unseen` jsonl per cycle). They are in the full archives, not in `ledgers_logs/`. Getting them needs a file transfer only, no GPU. Until then, read "combined" as an upper bound on the hierarchical interval's width.
-- **Dollars:** the per-cycle runner cost, scaled by billed over runner-logged main-run spend. The billed figure is an estimate: $36.06, which is the midpoint of the $42.1 to $42.3 project estimate minus $6.14 prior spend. The scale factor is 1.184. Every dollar figure in this file changes with the exact RunPod console total. Ratios between C2 and C4 do not.
+## Intervals
 
-## Defect found during analysis
+All tables give the mean over five seeds, followed by a 95% interval.
 
-The ledger's `unseen_vs_base` gain fields are wrong. They paired items by id alone, but unseen ids repeat across the 8 families (`unseen/algebra/1/0` exists once per family), so each item was compared with another family's base result. Seed 0 is an example: the ledger recorded an unseen gain of +5.8 points, while the true score difference is +2.2 points.
+- **Seed only:** resamples the 5 seeds with replacement and keeps the items fixed. This is the seed-to-seed variation. With five seeds a percentile bootstrap is somewhat narrow, so read it as a lower bound.
+- **Seed and item (pre-registered, hierarchical):** each draw resamples the seeds, plus one common set of items that is applied to every resampled seed. Items are shared by all seeds, so seeds and items are crossed rather than nested. Items are paired on id and family.
+- **Seed, family and item (pre-registered for transfer):** the same, except that the unseen draw first resamples families within each skill and then items within each family.
+- **Replicates:** each interval uses 2,000 replicates with a fixed seed.
 
-- **Not affected:** the scores themselves, the exam, dev and anchor gains, the gate and retention. Those sets have unique ids.
-- **This analysis** computes unseen gains from score differences, which are exact.
-- **Code fix:** `loop.item_key` now pairs on (id, family) for future runs, with a test.
-- **Pods:** the per-seed `analysis_main.json` produced on the pods used the per-item files and is consistent with the corrected numbers.
+Unless a table says otherwise, the interval shown is seed and item. Transfer tables also show the family-level interval.
+
+## Spend (exact, from the RunPod billing API)
+
+| | billed | runner-logged |
+|---|---|---|
+| pilot | $2.75 | $2.35 |
+| smoke | $2.00 | $1.01 |
+| main-run pods | $38.02 | $30.46 for the five completed seeds |
+| **project total** | **$42.77** | |
+
+- **Over the cap:** the total is $0.77 above the cap of about $42 set in Amendment 2.
+- **What the $38.02 contains:** the two seed-0 launches that stopped before the final run (the duplicate-prompt stop and the projection stop after C2 cycle 1), because $42.77 - $2.75 - $2.00 = $38.02.
+- **The gap on the main pods:** billed minus runner-logged is $7.56. That money is pod time the runner's clock does not see: setup, package install, model download, tests, the two stopped launches, archive extraction and idle time before termination. The records do not split the $7.56 between those causes.
+- **Per-cycle dollars:** each cycle's runner cost multiplied by 38.02 / 30.46 = 1.248. This spreads every main-pod cost, including the stopped launches and extraction, over the completed cycles, as Amendment 2 requires for the dollar frontier.
 
 ## 1. Learning efficiency (eta_t, primary)
 
-eta_t = (C_t - C_{t-1}) / R_t on the sealed practised exam (600 items), where R_t is the all-in cost of cycle t. Values are exam points (fraction) per billed dollar, as the mean over seeds with the seed 95% interval.
+eta_t = (C_t - C_{t-1}) / R_t, where C_t is the sealed practised exam score (600 items) and R_t is the billed all-in cost of the cycle. eta_t is in exam fraction per billed dollar.
 
-| cycle | C2 eta (per $) | C4 eta (per $) | C2 exam C_t | C4 exam C_t |
+| cycle | C2 eta | C4 eta | C2 exam | C4 exam |
 |---|---|---|---|---|
-| 0 (base) | | | 0.627 | 0.627 |
-| 1 | 0.344 (0.284, 0.404) | 0.328 (0.293, 0.363) | 0.774 (0.761, 0.788) | 0.766 (0.756, 0.776) |
-| 2 | 0.142 (0.108, 0.176) | 0.146 (0.095, 0.198) | 0.836 (0.814, 0.859) | 0.825 (0.808, 0.843) |
-| 3 | 0.071 (0.028, 0.114) | 0.068 (0.041, 0.094) | 0.868 (0.850, 0.886) | 0.853 (0.830, 0.875) |
-| 4 | 0.045 (0.010, 0.081) | 0.059 (0.007, 0.112) | 0.887 (0.864, 0.910) | 0.876 (0.849, 0.904) |
-| 5 | 0.050 (0.012, 0.089) | 0.016 (-0.040, 0.072) | 0.909 (0.896, 0.922) | 0.882 (0.863, 0.902) |
-| 6 | 0.008 (-0.011, 0.028) | 0.028 (0.015, 0.040) | 0.913 (0.895, 0.931) | 0.893 (0.871, 0.915) |
-| 7 | 0.007 (-0.006, 0.021) | 0.042 (-0.024, 0.107) | 0.916 (0.897, 0.935) | 0.909 (0.879, 0.940) |
-| 8 | 0.026 (-0.005, 0.057) | 0.008 (-0.032, 0.048) | 0.928 (0.905, 0.950) | 0.912 (0.890, 0.934) |
+| 0 | | | 0.627 | 0.627 |
+| 1 | 0.327 (0.253, 0.400) | 0.311 (0.244, 0.380) | 0.774 (0.742, 0.804) | 0.766 (0.735, 0.796) |
+| 2 | 0.135 (0.094, 0.184) | 0.139 (0.092, 0.190) | 0.836 | 0.825 |
+| 3 | 0.068 (0.026, 0.108) | 0.064 (0.025, 0.105) | 0.868 (0.840, 0.892) | 0.853 (0.824, 0.880) |
+| 4 | 0.043 (0.006, 0.082) | 0.056 (0.011, 0.104) | 0.887 | 0.876 |
+| 5 | 0.048 (0.013, 0.084) | 0.015 (-0.028, 0.061) | 0.909 | 0.882 |
+| 6 | 0.008 (-0.021, 0.038) | 0.026 (-0.003, 0.057) | 0.913 | 0.893 |
+| 7 | 0.007 (-0.019, 0.035) | 0.040 (-0.012, 0.088) | 0.916 | 0.909 |
+| 8 | 0.025 (-0.007, 0.058) | 0.007 (-0.027, 0.048) | 0.928 (0.906, 0.948) | 0.912 (0.889, 0.934) |
 
-- **eta_t falls by more than an order of magnitude in both conditions.** Cycle 1 delivers about half the 8-cycle gain, and cycles 1 to 3 about 80%. From cycle 6 on, every C2 seed interval for eta includes zero.
-- **The cost of a point grows steeply.** Cycle 1 cost about $0.03 per exam point in both conditions. Cycles 6 to 8 together cost about $0.71 per point in C2 and $0.40 in C4, so the marginal cost rose 13 to 25 times while cycle cost stayed flat at about $0.40 to $0.44.
-- **There is no sign of growth in efficiency.** Exponential growth in eta_t is rejected for this setup. What the data show is diminishing returns.
-- **Other units show the same shape.** The same curve appears per GPU-hour, per million tokens, and per training dollar alone (all in the JSON file).
-- **This is not only a ceiling.** The exam ends at 93%. Level 1 and 2 items are at 95 to 100%, but level 4 items are at 0.85 (C2) and 0.79 to 0.82 (C4), so headroom remained on the hardest items while gains slowed.
+- **eta_t falls by more than an order of magnitude in both conditions.** Cycle 1 delivers half of the 8-cycle gain, and cycles 1 to 3 deliver 80%.
+  - In C2, every interval from cycle 6 on includes zero.
+  - In C4, every interval from cycle 5 on includes zero.
+- **Cumulative efficiency after 8 cycles:** 0.082 (0.071, 0.095) for C2 and 0.085 (0.073, 0.097) for C4.
+- **Marginal cost of an exam point:**
+  - Cycle 1: $0.031 per point (C2) and $0.032 (C4).
+  - Cycles 6 to 8 together: $0.75 per point (C2) and $0.42 (C4), which is 24 and 13 times dearer.
+  - Cycle cost stayed flat throughout, at $0.46 (C2) and $0.42 (C4) per cycle.
+- **There is no sign of growth in efficiency.** The data show diminishing returns. The same shape holds per GPU-hour, per million tokens and per training dollar alone (see `analysis_all_seeds.json`).
+- **The slowdown is not only a ceiling effect.** Levels 1 and 2 reached 95 to 100% by cycle 2. At cycle 8, level-4 items still stood at 0.85 (C2) and 0.79 to 0.82 (C4).
 
-**Saturation forms** were fitted on cycles 1 to 5 and tested on cycles 6 to 8, using the seed-mean exam curve.
+**Saturation forms.** Each form was fitted on cycles 1 to 5 of the seed-mean exam curve and tested on cycles 6 to 8.
 
 | form | C2 test RMSE | C4 test RMSE |
 |---|---|---|
-| exponential approach | 0.37 points | 1.48 points |
-| logistic | 0.40 points (t0 at the grid edge) | 1.68 points |
-| power law | 1.28 points | 0.51 points |
+| exponential approach | 0.37 pt | 1.48 pt |
+| logistic | 0.40 pt (t0 at the grid edge) | 1.68 pt |
+| power law | 1.28 pt | 0.51 pt |
 
-- The best form differs by condition, and per seed it differs too (C2: 2 exponential, 2 power law, 1 logistic; C4: 4 power law, 1 logistic).
-- The test errors are below the seed SD of the exam score (1.0 to 2.5 points). The data therefore do not identify the functional form or the asymptote: three test points against this noise cannot separate them.
-- What is supported is the qualitative claim: concave growth with eta_t falling towards zero by cycles 6 to 8.
+- The best form differs between conditions, and also from seed to seed.
+- Every test error is below the seed SD of the exam (1.0 to 2.5 points).
+- So the data do not identify the functional form or the asymptote. They support only concave growth with eta_t falling towards zero.
 
-## 2. C2 versus C4 (does the full loop beat plain iterated rejection sampling?)
+## 2. C2 versus C4
 
-| measure (cycle 8) | C2 minus C4, mean (seed 95%) | per seed |
-|---|---|---|
-| exam score | +1.6 points (-2.0, +5.1) | -2.0, -0.8, +2.8, +4.7, +3.2 |
-| unseen score | -0.5 points (-2.0, +1.0) | |
-| cumulative billed cost per seed | +$0.27 (+0.18, +0.36), C2 about 8% dearer | |
-| cumulative efficiency ratio minus 1 | -2.1% (-15.8%, +11.6%) | -14.6, -12.4, +2.7, +11.4, +2.5 |
+| measure | C2 minus C4 |
+|---|---|
+| exam, cycle 8 | +1.6 pt (-1.1, +4.2) |
+| exam, cycles 1 to 8 | +0.7 to +2.7 pt; only cycle 5 excludes zero, at +2.7 (+0.5, +5.0), uncorrected across 8 cycles |
+| unseen, cycle 8 | -0.5 pt (-2.4, +1.2); family-level (-3.2, +1.8) |
+| cumulative efficiency ratio - 1, mean of per-seed ratios | -2.1% (-11.8%, +8.5%) |
+| ratio of mean efficiencies - 1 | -2.6% (-12.0%, +8.3%) |
+| cumulative billed cost per run | +$0.28 (+0.18, +0.38) seed t-interval; C2 about 8% dearer |
 
-- **Pre-registered threshold, at least a 20% efficiency gain over the strongest baseline: not met.** The point estimate is -2%, and the interval excludes +20%.
-- C2 led C4 on the exam at every cycle by 0.7 to 2.7 points, but no cycle's seed interval excludes zero.
-- Exploratory, not pre-registered: C2 put about twice the problems on level 4. At cycle 8 it was ahead on level-4 algebra by +5.3 points (-0.03, +10.7) and on level-4 code by +4.0 (-5.9, +13.9). The advantage sits where the curriculum spent its budget, but it is not significant at five seeds.
-
-**Attribution.** C2 differs from C4 in curriculum, gate and quarantine. The gate never rejected (section 5) and the quarantine therefore never held anything. In this run the gate was evaluated every cycle but changed no decision. Both conditions paid for dev evaluation every cycle, so it did not change cost either.
-
-The C2 minus C4 comparison is therefore, in practice, adaptive against uniform level allocation. What the run cannot say is how the gate or quarantine would perform when a regression does happen. There is no C3 (budget-matched fixed curriculum) and no gate-only arm, so neither mechanism's value under stress can be estimated here.
+- **Pre-registered threshold, at least 20% efficiency gain over the strongest baseline: not met.** The interval excludes +20%.
+- **Exploratory, not pre-registered: level-4 items.** C2 spent about twice C4's study budget on level 4. At cycle 8 it was ahead there by +5.3 points in algebra and +4.0 in code, but the five-seed intervals include zero.
+- **Attribution.** The gate never rejected (section 5) and quarantine therefore never held anything. In this run the C2 minus C4 contrast is in practice adaptive against uniform level allocation.
+  - Both conditions evaluated dev every cycle, so the gate added no cost difference.
+  - There is no C3 and no gate-only arm. The design therefore cannot attribute an effect to the gate or to the curriculum when a regression occurs, and this run had none.
 
 ## 3. Transfer to unseen families (co-primary)
 
-Unseen score gain at cycle 8 over base (0.603), computed as score differences (see the defect above):
+Unseen gain at cycle 8 over base (0.603; 640 items, 8 families per skill):
 
 | | C2 | C4 |
 |---|---|---|
-| pooled, seed 95% | +2.4 points (+1.3, +3.6) | +2.9 points (+2.0, +3.9) |
-| pooled, family and seed bootstrap 95% (pre-registered: family-level) | (-2.4, +6.8) | (-1.1, +7.1) |
-| algebra families | -1.2 (family bootstrap -8.1, +5.1) | -0.3 (-5.7, +5.1) |
-| code families | +6.1 (family bootstrap +0.7, +11.5) | +6.2 (+0.9, +11.1) |
+| pooled: seed + item | +2.4 pt (-0.1, +5.1) | +2.9 pt (+0.5, +5.5) |
+| pooled: seed + family + item (pre-registered) | (-2.4, +7.3) | (-1.4, +7.4) |
+| algebra families, family-level | -1.2 (-8.4, +5.5) | -0.3 (-6.1, +5.9) |
+| code families, family-level | +6.1 (-0.5, +12.7) | +6.2 (-0.4, +12.3) |
 | leave-one-family-out range, pooled | +1.3 to +3.6 | +2.0 to +3.8 |
-| transfer gap (exam gain minus unseen gain) | 27.7 points (25.1, 30.2) | 25.6 points (22.8, 28.4) |
+| transfer gap (exam gain - unseen gain), family-level | 27.7 pt (21.3, 33.9) | 25.6 pt (19.7, 31.4) |
 
-- **Pre-registered threshold, positive unseen gains with a 95% interval excluding zero: not met** under the pre-registered family-level interval. The pre-registration expected this to fail.
-- **The five seeds agree that the pooled unseen score rose about 2 to 3 points,** but that is mostly the three or four unseen code families. Across families it is not distinguishable from zero.
-- **Unseen code families improved.** The family bootstrap interval excludes zero in both conditions; pipeline_valuemap rose about +18 points and pipeline_position about +13.
-- **Two unseen algebra families declined in both conditions:** coins (-15 points in C2, -10.5 in C4) and ratio (-15, -9). travel improved (+14). Algebra transfer nets to about zero.
-- **The unseen curve is flat after cycle 1** (0.630 at cycle 1, 0.628 at cycle 8 for C2). Whatever transfers is learnt in the first cycle.
-- **The transfer gap is large and grows with cycles.** Nearly all of the 25 to 30 point exam gain is specific to the practised families.
+- **Pre-registered threshold, positive unseen gain with a 95% interval excluding zero: not met** in either condition under the pre-registered family-level interval. This was the expected outcome.
+- **Code families:** item-level intervals exclude zero (C2 +2.2 to +10.2; C4 +2.2 to +10.0). Family-level intervals just include zero.
+  - The two largest per-family gains were pipeline_valuemap (+16 to +20 points) and pipeline_position (+12 to +15).
+- **Algebra families:** coins fell 10 to 15 points and ratio 9 to 15, in both conditions, while travel rose 14. Algebra transfer nets to about zero.
+- **The unseen curve is flat after cycle 1:** C2 scored 0.631 at cycle 1 and 0.628 at cycle 8.
 
 ## 4. Retention
 
-Dev score (600 practised-family items, fixed across cycles) of the model accepted at cycle t, divided by that of the model accepted at cycle 1:
+The dev score of the model accepted at cycle t, divided by the dev score of the model accepted at cycle 1. The dev set is 600 fixed practised-family items.
 
 | | C2 | C4 |
 |---|---|---|
-| cycle 4 | 1.131 (1.089, 1.172) | 1.120 (1.084, 1.156) |
-| cycle 8 | 1.171 (1.133, 1.209) | 1.153 (1.128, 1.179) |
-| exam ratio at cycle 8 (descriptive) | 1.198 | 1.190 |
-| largest drop from previous accepted, seed mean | none below +0.3 points | none below +0.07 points |
-| change from peak accepted at cycle 8 | +0.2 points (-1.6, +1.9) | +0.1 points (-1.4, +1.5) |
+| cycle 4 | 1.131 (1.095, 1.171) | 1.120 (1.085, 1.157) |
+| cycle 8 | 1.171 (1.131, 1.216) | 1.153 (1.119, 1.192) |
+| change from peak accepted at cycle 8 | +0.2 pt (-1.5, +1.5) | +0.1 pt (-1.4, +1.3) |
 
-- **Pre-registered threshold, retention of at least 95%: met** in both conditions, with every seed above 1.07.
-- This is the weakest of the three thresholds. Retention is measured on the same families the model keeps practising, so rising scores make it easy to pass. It says nothing about forgetting outside the practised distribution. For that, see the anchors and the unseen algebra declines.
+- **Pre-registered threshold, retention of at least 95%: met** in both conditions.
+- This is the least informative of the three thresholds. Retention is measured on the families being practised, so scores rise and the test passes easily.
 
 ## 5. The gate
 
-- **40 C2 gate decisions, 0 rollbacks.** The largest dev drop against the last accepted model was -1.3 points; no candidate dropped by more than the 2.0-point threshold, and no interval lay wholly below zero. The median interval half-width was 2.0 points.
-- **What this means for the gate claim:** the gate was never tested. These cycles never produced a regression large enough for a 600-item dev set to see, and the pre-registered detection limit is about 2.5 to 3.5 points.
-- **We cannot claim** that the gate protects against regressions, that it improves efficiency, or that it costs nothing in a run where it fires.
-- **We can claim:**
-  - the gate rule was armed, logged and evaluated every cycle;
-  - under this recipe (retrain from base each cycle, stratified pool cap, verifier-filtered traces), consecutive models never regressed by more than 1.3 dev points in 40 transitions;
-  - C4 shows the same: its largest seed-mean drop between consecutive cycles was zero.
-- In short, the regressions the gate guards against did not occur in this setup. That is a finding about the recipe, not evidence for the gate.
+- **Decisions:** 40 C2 gate decisions, 0 rollbacks.
+- **Largest drop:** -1.3 dev points against the last accepted model. No candidate dropped more than 2 points, and no interval lay wholly below zero. The median interval half-width was 2.0 points; the pre-registered detection limit is about 2.5 to 3.5 points.
+- **What this means for the gate claim:** the gate was armed, logged and evaluated every cycle, but it was never tested.
+  - Nothing here shows that it prevents regressions, improves efficiency, or is free in a run where it fires.
+  - What the run does show concerns the recipe, not the gate: retraining from base each cycle, with a stratified capped pool of verified traces, produced no consecutive-model regression the gate could see in 40 transitions. C4 shows the same, with no seed-mean drop between consecutive cycles.
 
 ## 6. External anchors (GSM8K and MBPP, 200 items each, base against cycle 8)
 
-Base scores: GSM8K 0.730 and MBPP 0.495.
+Base scores: GSM8K 0.730, MBPP 0.495.
 
-| change (points) | C2, seed 95% | C2, combined | C4, seed 95% | C4, combined |
-|---|---|---|---|---|
-| pooled | +1.0 (-1.0, +2.9) | (-2.9, +4.8) | -0.5 (-1.8, +0.8) | (-4.2, +3.2) |
-| GSM8K | -0.1 (-2.0, +1.8) | (-5.4, +5.2) | -0.8 (-2.5, +0.9) | (-6.1, +4.5) |
-| MBPP | +2.0 (-0.7, +4.7) | (-3.2, +7.2) | -0.2 (-1.6, +1.2) | (-5.1, +4.7) |
+| change | C2 | C4 |
+|---|---|---|
+| pooled | +1.0 pt (-2.0, +3.9) | -0.5 pt (-3.5, +2.6) |
+| GSM8K | -0.1 pt (-4.3, +4.3) | -0.8 pt (-5.4, +3.6) |
+| MBPP | +2.0 pt (-2.1, +6.3) | -0.2 pt (-4.3, +4.0) |
 
-- **There is no detectable change on either public benchmark.** About 30 points of in-distribution gain left GSM8K and MBPP within about ±2 points.
-- With 200 items per anchor, the item noise alone is about ±5 points, so a drop of up to about 5 points cannot be excluded.
+- No detectable change on either benchmark.
+- With 200 items each, changes of about 4 to 5 points cannot be excluded.
 
-## 7. Dollar frontier
+## 7. Dollar frontier (billed)
 
-Cumulative billed dollars per seed per condition, including half of the base evaluation and headroom. Exam C_t is in parentheses.
+Cumulative billed dollars per run, including half of the base evaluation and headroom; the exam score is in brackets.
 
 | cycle | C2 | C4 |
 |---|---|---|
-| 0 | $0.14 (0.627) | $0.14 (0.627) |
-| 1 | $0.57 (0.774) | $0.57 (0.766) |
-| 2 | $1.01 (0.836) | $0.98 (0.825) |
-| 3 | $1.46 (0.868) | $1.38 (0.853) |
-| 4 | $1.89 (0.887) | $1.77 (0.876) |
-| 5 | $2.32 (0.909) | $2.17 (0.882) |
-| 6 | $2.75 (0.913) | $2.57 (0.893) |
-| 7 | $3.19 (0.916) | $2.96 (0.909) |
-| 8 | $3.63 (0.928) | $3.36 (0.912) |
+| 0 | $0.15 (0.627) | $0.15 (0.627) |
+| 1 | $0.61 (0.774) | $0.60 (0.766) |
+| 2 | $1.07 (0.836) | $1.03 (0.825) |
+| 3 | $1.54 (0.868) | $1.46 (0.853) |
+| 4 | $1.99 (0.887) | $1.87 (0.876) |
+| 5 | $2.45 (0.909) | $2.28 (0.882) |
+| 6 | $2.90 (0.913) | $2.71 (0.893) |
+| 7 | $3.36 (0.916) | $3.12 (0.909) |
+| 8 | $3.83 (0.928) | $3.54 (0.912) |
 
-At the project level:
+- **Late cycles:** cycles 6 to 8 took about 36% of each run's dollars, and delivered 6% of C2's exam gain and 10% of C4's.
+- **Evaluation:** about a third of each cycle's cost.
+- **Whole project:** $42.77 billed bought the pilot, the smoke, the two stopped launches and ten 8-cycle runs.
 
-- **Total spend:** the project's whole spend is about $42.2 billed. That covers the pilot, the smoke, two stopped seed-0 launches, the repeated seed-0 cycle 1, five full seeds and final evaluations.
-- **What the main run bought:** about 30 exam points per seed per condition (10 condition-seed runs), a gain of about +2.5 unseen points that is mostly code, and no anchor change. That cost about $36 billed, including final C0 and anchor evaluations.
-- **Cost of the last three cycles:** cycles 6 to 8 took about 36% of each run's dollars and delivered 6% of C2's exam gain and 10% of C4's.
-- **Evaluation share:** evaluation is about a third of each cycle's cost, because three 600-item sets are scored every cycle.
+## Did any conclusion change with item-level intervals and billed dollars?
+
+Every headline conclusion and every threshold verdict is unchanged. Three statements get weaker:
+
+1. **Code-family transfer.** It was "positive, family interval excludes zero" in the ledger-only analysis. It is now "positive at item level; family-level interval just includes zero", because resampling items within families widens the interval.
+2. **Late-cycle efficiency.** C2's cycle-8 eta and C4's cycles 5 to 8 now have intervals that include zero, so efficiency is indistinguishable from zero over a longer stretch than before.
+3. **C4 pooled unseen gain.** It now excludes zero at item level (+0.5 to +5.5), but not at family level, which is the pre-registered test. The threshold verdict stays "not met".
+
+Two numbers moved because of the billed figures:
+
+- Dollar figures rose by about 5%, from the estimated $36.06 for the main run to the billed $38.02.
+- The marginal cost of a point in cycles 6 to 8 rose to $0.75 (C2) and $0.42 (C4).
 
 ## What the data support
 
-1. Iterated verifier-filtered self-training on generated problems gives large in-distribution gains on a 1.5B model: about +29 to +30 exam points in 8 cycles, consistent across five seeds (seed SD 1.8 points), for about $3.50 per run.
-2. Learning efficiency eta_t declines steeply and monotonically. The data reject growing efficiency and show diminishing returns, with the marginal cost per point rising more than tenfold by cycles 6 to 8.
-3. Gains barely transfer. Unseen families rose about +2.5 points pooled, carried by code families; algebra families net to zero, with two families declining. Public benchmarks did not move detectably.
-4. The adaptive curriculum with gate did not beat plain uniform iterated rejection sampling on efficiency (-2%, interval -16% to +12%). The pre-registered 20% threshold fails.
-5. Retention on practised families passes trivially, because scores rise.
-6. Under this recipe, consecutive models did not regress: at most 1.3 dev points in 40 C2 transitions.
+1. Verifier-filtered iterated self-training on generated problems gives large in-distribution gains on a 1.5B model: +30.1 points for C2 (26.3, 34.1) and +28.5 for C4 (24.8, 32.4), at about $3.50 to $3.80 billed per 8-cycle run.
+2. Learning efficiency declines steeply and monotonically. Growth in efficiency is rejected, and the marginal cost per point rises 13 to 24 times by cycles 6 to 8.
+3. Transfer is small. Unseen families gain about 2.5 points, and the pre-registered family-level interval includes zero. Code families gain about 6 points; algebra families net to zero, with two of them declining. GSM8K and MBPP show no detectable change.
+4. The adaptive curriculum with gate does not beat uniform iterated rejection sampling on efficiency: -2% (-12% to +9%).
+5. Retention on the practised families passes trivially.
+6. Under this recipe consecutive models did not regress. The largest drop in 40 C2 transitions was 1.3 points.
 
 ## What the data do not support
 
-1. **Any claim of exponential or accelerating improvement.** None.
-2. **That the gate works.** It never fired; it is untested.
-3. **That quarantine works.** It never held a trace.
-4. **Separating curriculum from gate effects under regressions.** No C3, no gate-only arm. In this run the comparison reduces to adaptive against uniform levels.
-5. **A specific saturation law or asymptote.** The forms are indistinguishable at this noise level.
-6. **Generalisation to other models, sizes, task generators, verifiers or real benchmarks.** One model, two synthetic skills.
-7. **Claims at the item level of precision.** That waits for the hierarchical bootstrap.
-8. **Absolute dollar figures beyond about ±1%.** They wait for the RunPod console total.
+1. Any claim of exponential or accelerating improvement.
+2. That the gate or the quarantine works. Neither ever acted.
+3. Separating gate and curriculum effects. There is no C3 and no gate-only arm.
+4. A specific saturation law or asymptote.
+5. Generalisation beyond one 1.5B model, LoRA, two synthetic skills and their generator-specific verifiers.
 
-## Still open
+## Defect found during analysis
 
-- Per-item exam, dev and unseen files from the full archives, so the pre-registered hierarchical bootstrap and paired unseen intervals can replace the conservative intervals here. This is a file transfer, not re-evaluation.
-- The exact billed total from the RunPod console. Rerun with that figure as the first argument.
-- No GPU re-evaluation is needed for anything above.
+The ledger's `unseen_vs_base` gain fields paired items by id alone, but unseen ids repeat across the 8 families. The effect was large: seed 0's ledger shows +5.8 points where the true gain is +2.2.
+
+- **Unaffected:** the scores themselves, the exam, dev and anchor gains, the gate and retention. All of these use unique ids.
+- **This analysis:** pairs on (id, family) using the item files.
+- **Code fix:** `loop.item_key` now pairs on (id, family) for future runs, with a test.

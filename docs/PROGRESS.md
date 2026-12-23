@@ -2,6 +2,12 @@
 
 Newest first. Numbers come from the ledgers under `runs/`; if this file and a ledger disagree, the ledger is right.
 
+## 2026-12-23 (item-level analysis, billed spend, manuscript draft)
+
+Exact billed spend from the RunPod billing API: $42.77 (pilot $2.75, smoke $2.00, main-run pods $38.02 including the two stopped seed-0 launches, setup, extraction and idle time), $0.77 over the about-$42 cap. Runner-logged cost of the ten completed main runs: $30.46. Per-cycle dollars now scale runner cost by 38.02 / 30.46.
+
+Pre-registered item-level bootstrap run from the per-item files (crossed over seeds and items, paired on id and family; family level for transfer); the item files reproduce every ledger score. No threshold verdict changed. Weaker than the ledger-only analysis: code-family transfer (family-level interval now includes zero) and late-cycle efficiency (intervals include zero from cycle 6 in C2 and cycle 5 in C4). Results in `docs/RESULTS_MAIN.md`; anonymised manuscript draft in `docs/paper/time2027_draft.md` (figures not yet rendered). Item files (150 MB) are kept locally, not committed.
+
 ## 2026-12-23 (main-run analysis)
 
 Ledger-only analysis of all five seeds in `docs/RESULTS_MAIN.md` (numbers in `results/main-2026-12-22/analysis_all_seeds.json`); manuscript outline in `docs/TIME_OUTLINE.md`. Exam +30.1 (C2) and +28.5 (C4) points over 8 cycles; eta_t falls from about 0.34 to near zero per billed dollar by cycles 6 to 8; C2 against C4 efficiency -2% (seed 95% -16% to +12%), threshold failed; unseen +2.4 and +2.9 points pooled, family-level interval includes zero, threshold failed; retention 1.17 and 1.15, met; anchors unchanged within about 2 points; gate 0 rollbacks in 40 decisions. Defect found: the ledger's unseen gains paired items by an id that repeats across families; analysis uses score differences, and `loop.item_key` fixes pairing for future runs. Pending: per-item files for the hierarchical bootstrap, and the RunPod console total.
