@@ -132,3 +132,13 @@ def test_analysis_runs_on_a_finished_run(tmp_path):
     t = np.arange(9.0)
     sat = analysis.saturation(list(0.3 + 0.4 * (1 - np.exp(-0.7 * t))))
     assert sat["exponential"]["test_rmse"] < 1e-3
+
+
+@pytest.mark.parametrize("config", ["main", "smoke8"])
+def test_evaluation_sets_are_disjoint_at_configured_sizes(config):
+    """The main-scale sets once repeated a level-1 prompt across exam and dev; the smoke's small sets did not."""
+    import yaml
+    a = types.SimpleNamespace(**yaml.safe_load(open(Path(__file__).parent.parent / "configs" / f"{config}.yaml"))["main"])
+    sets = loop.eval_sets(a)
+    loop.check_disjoint(sets)
+    assert {k: len(v) for k, v in sets.items()} == {"exam": 8 * a.n_exam, "unseen": 64 * a.n_unseen, "dev": 8 * a.n_dev}

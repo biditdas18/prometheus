@@ -42,7 +42,9 @@ def eval_sets(a):
     for s in SKILLS:
         for f in UNSEEN_FAMILIES[s]:
             unseen += make_set("unseen", s, a.n_unseen, seed0=a.eval_seed0, family=f, exclude={p.prompt for p in unseen})
-    dev = [p for s in SKILLS for p in make_set("dev", s, a.n_dev, seed0=a.eval_seed0 + 300_000)]
+    # dev and exam share the study families, and small level-1 templates can repeat across streams:
+    # dev skips any prompt already in the exam, so the two sets never share an item
+    dev = [p for s in SKILLS for p in make_set("dev", s, a.n_dev, seed0=a.eval_seed0 + 300_000, exclude={q.prompt for q in exam})]
     return {"exam": exam, "unseen": unseen, "dev": dev}
 
 
