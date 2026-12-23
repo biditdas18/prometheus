@@ -1,0 +1,245 @@
+% TIME 2027 submission (long paper: 8 pages of content, plus references and appendix, at most 12 pages).
+% Template options as recommended by the TIME 2027 call: sigconf, anonymous, review.
+\documentclass[sigconf,anonymous,review]{acmart}
+\usepackage{booktabs}
+\settopmatter{printacmref=false}
+\setcopyright{none}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\acmConference[TIME 2027]{3rd International Workshop on Transformative Insights in Multi-faceted Evaluation, co-located with The Web Conference 2027}{May 2027}{Dublin, Ireland}
+
+\newcommand{\pt}{\,pt}
+
+\begin{document}
+
+\title{Diminishing Returns at Four Dollars a Run: A Pre-registered Measurement of Learning Efficiency in Iterated Self-Training of a Small Language Model}
+
+\shorttitle{Diminishing Returns in Iterated Self-Training}
+\author{Anonymous Author(s)}
+\affiliation{\institution{Anonymous Institution}\country{}}
+
+\begin{abstract}
+Claims that language models can improve themselves rarely report what each unit of improvement costs, or how that cost changes over iterations. We measure it. A 1.5B-parameter instruction-tuned model is trained on its own verifier-confirmed solutions to procedurally generated algebra and code problems for eight cycles under a hard dollar cap, on five seeds. We compare an adaptive loop (failure-weighted curriculum, a regression gate on a fixed development set, and quarantine of rejected data) against plain iterated rejection-sampling fine-tuning, under a pre-registered design with two dated amendments. In-distribution gains are large: $+30.1$ points on a sealed practised-family exam (95\% CI 26.3 to 34.1) for the adaptive loop and $+28.5$ (24.8 to 32.4) for the plain loop. Learning efficiency, in exam points per billed dollar, falls by more than an order of magnitude from cycle~1 to cycles~6--8, and the marginal cost of a point rises 13 to 24 times. Transfer to held-out problem families is about $+2.5$ points with a family-level interval that includes zero, and GSM8K and MBPP do not change detectably. The adaptive loop is not more efficient than the plain loop ($-2\%$, CI $-12\%$ to $+9\%$), and its regression gate never fired in 40 decisions, so the gate itself was not tested. The study cost \$42.77 in billed cloud GPU time. We report the protocol, hash-chained ledgers and item-level results as a template for costing self-improvement.
+\end{abstract}
+
+\begin{CCSXML}
+<ccs2012>
+<concept><concept_id>10010147.10010257</concept_id><concept_desc>Computing methodologies~Machine learning</concept_desc><concept_significance>500</concept_significance></concept>
+<concept><concept_id>10011007.10011074.10011099</concept_id><concept_desc>Software and its engineering~Software verification and validation</concept_desc><concept_significance>100</concept_significance></concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Computing methodologies~Machine learning}
+\ccsdesc[100]{Software and its engineering~Software verification and validation}
+
+\keywords{self-training, learning efficiency, evaluation methodology, pre-registration, negative results, cost accounting}
+
+\maketitle
+
+\section{Introduction}
+
+A growing body of work trains language models on data they produce themselves and keeps only outputs that pass a verifier~\cite{star,restem,azr,seal}. These papers report that a model improves. They rarely report what each improvement cost, or whether later improvements cost more than earlier ones. For anyone deciding whether to run such a loop longer, that trajectory is the quantity that matters: if capability per unit of compute held or grew with iteration, more cycles would be cheap; if it decays, the loop has a natural stopping point and the claim of self-improvement needs a price attached.
+
+We define learning efficiency at cycle $t$ as
+\begin{equation}
+\eta_t = \frac{C_t - C_{t-1}}{R_t},
+\end{equation}
+where $C_t$ is accuracy on a sealed held-out exam and $R_t$ is the all-in cost of the cycle (generation, training and evaluation) in billed dollars, with GPU-hours and tokens alongside. We pre-registered the hypothesis that $\eta_t$ grows and treated it as a hypothesis to reject, not a target; theory and prior experiments predicted decay~\cite{liu2026,mindgap,restem}.
+
+\textbf{Contributions.} (1) A budget-capped measurement protocol with sealed evaluation sets, deterministic verifiers and an append-only, hash-chained ledger of every cycle's data, decisions and cost, with every deviation from the pre-registration reported. (2) $\eta_t$ curves for five seeds and two conditions, with intervals that resample both seeds and items. (3) A co-primary transfer measurement on 16 held-out problem families and two public benchmarks. (4) A null comparison between an adaptive curriculum with a regression gate and plain iterated rejection sampling, matched in study budget. We claim no novelty for the loop itself; every component is published (Section~\ref{sec:related}). The contribution is the measurement.
+
+\section{Related Work}\label{sec:related}
+
+\textbf{Verifier-filtered self-training.} STaR keeps only rationales that reach the correct answer and retrains from the base model each round~\cite{star}; ReST and ReST-EM scale the idea with reward-model or binary filters~\cite{rest,restem}. Self-Instruct, self-rewarding models and SPIN generate or judge their own data~\cite{selfinstruct,selfreward,spin}. Absolute Zero, R-Zero and stepping-stone teachers let a model propose its own tasks~\cite{azr,rzero,soar}, and a bandit curriculum selects skills and difficulties~\cite{sec}. Across these, most of the gain arrives in the first few iterations~\cite{restem,spin}. The generation-verification gap closes within a few rounds and can be non-positive for small models~\cite{mindgap}, and iterated verifier-filtered fine-tuning is provably bounded~\cite{liu2026}. Our results agree; we add a cost-normalised, multi-seed trajectory under a fixed budget.
+
+\textbf{Recursive self-improvement systems.} STOP, ADAS, G\"odel Agent and the Darwin G\"odel Machine improve scaffolds or agent code with frozen weights~\cite{stop,adas,godelagent,dgm}; self-improving agents do not reliably get better at improving~\cite{surina}.
+
+\textbf{Gates, ledgers and measurement hazards.} Keep-or-rollback gates have been published using out-of-loop judges~\cite{huang2026}, permutation tests with append-only logs for local prompt-evolution loops~\cite{ldvrsi}, and regression checks for fine-tuned small models in production~\cite{pioneer}. Acceptance on small selection sets suffers a winner's curse~\cite{hutang}. We use a gate of this kind; our evidence on it is negative in the narrow sense that it was never triggered.
+
+\textbf{Synthetic data and forgetting.} Recursive training on own outputs can collapse the distribution~\cite{shumailov}; accumulating data~\cite{gerstgrasser} and verifying it~\cite{feng} mitigate this. LoRA forgets less and learns less than full fine-tuning~\cite{biderman}, and under a compute budget simple baselines match specialised continual-learning methods~\cite{prabhu}.
+
+\section{Setup}\label{sec:setup}
+
+\textbf{Model and training.} Qwen2.5-1.5B-Instruct~\cite{qwen25} with LoRA~\cite{lora} (rank 16, scale 2.0), learning rate $10^{-4}$, 2 epochs, batch size 4, loss on completion tokens only. Each cycle's adapter is trained from the base model on the current pool, following ReST-EM, rather than stacked.
+
+\textbf{Tasks and verifiers.} Two procedurally generated skills with four difficulty levels each: algebra word problems, verified by exact numeric match, and short Python list transformations, verified by sandboxed unit tests. Practised families are disjoint from unseen families. The unseen set has 8 families per skill: for algebra, four families held out in a pilot and four new ones; for code, eight compositions of three list operations, none used in study.
+
+\textbf{One cycle.} (i) Draw 800 fresh study problems, allocated across levels by the previous cycle's failure rate with a 10\% floor per level (C2) or uniformly (C4). (ii) Sample 4 attempts per problem from the current accepted adapter at temperature 0.7 and keep at most 2 verified traces per problem. (iii) Add them to an accumulated pool and draw a training set of at most 1{,}500 traces, stratified by skill and level in proportion to the pool. (iv) Train, then evaluate with greedy decoding on three fixed sets: the sealed practised exam (600 items; $C_t$), a development set (600 items, disjoint from the exam; C2's gate), and the unseen-family set (640 items).
+
+\textbf{Conditions.} \emph{C0}: frozen base. \emph{C2}: curriculum, gate and quarantine; the gate rejects a cycle's adapter if the development score falls by more than 2.0 points against the last accepted adapter \emph{and} the paired bootstrap 95\% interval of the change lies wholly below zero; traces from a rejected cycle are never trained on. \emph{C4}: uniform levels, no gate, no quarantine, i.e.\ plain iterated rejection-sampling fine-tuning. Seeds, cycles, study budget, evaluation sets and schedule, and backend are identical across C2 and C4; both score the development set every cycle.
+
+\textbf{External anchors.} 200 GSM8K~\cite{gsm8k} and 200 MBPP~\cite{mbpp} test items, evaluated on the base model and each condition's cycle-8 model, never trained on.
+
+\textbf{Cost.} Each cycle's wall-clock time on one RTX~4090 cloud pod is logged per phase. Dollar figures are billed: runner-logged cost is scaled by the ratio of billed to runner-logged spend on the main-run pods (1.248), which spreads setup, model download, stopped launches, archive extraction and idle time over the completed cycles.
+
+\textbf{Safeguards.} The learner cannot read or modify the evaluation sets, verifiers, budget or ledger. Per-pod dollar guards and a project cap stop a run cleanly when a post-cycle projection would breach them. Every ledger entry carries the hash of the previous one.
+
+\section{Pre-registration and Deviations}\label{sec:prereg}
+
+The design, measures, seeds, conditions and three thresholds were pre-registered before any main-run data: (1) at least a 20\% efficiency gain over the strongest baseline; (2) retention of at least 95\%; (3) a positive unseen-family gain with a 95\% interval excluding zero. \emph{Amendment~1} fixed the gate rule, the curriculum floor, the stratified pool cap, the retention reference (the development score of the model accepted at cycle~1) and the smoke-test plan.
+
+\emph{Amendment~2} raised the budget cap. After one C2 cycle of the first seed, the runner projected \$6.74 per pod against a \$5 guard and stopped cleanly. The cap was raised from \$35 to about \$42 and the per-pod guard to \$7; one slow seed's guard was later raised to \$7.50. Both decisions are dated and record which outcomes had been seen when they were made (one seed's first-cycle exam score; later, C2 exam scores through cycle 3 or 4); no C2-versus-C4 comparison existed at either point. The amendment was written during the run and committed after it finished, before any analysis. Final spend was \$42.77 billed, \$0.77 over the raised cap. The billed total exceeds the runner-logged cost of the main runs (\$30.46) because pods are billed for time outside the runner's clock (setup, model download, tests, two stopped launches, archive extraction and idle time); the billing records do not attribute the overage to any one of these.
+
+Two further deviations: the first launch stopped on a disjointness assertion (one level-1 problem appeared in both the exam and the development set), and one development item was replaced before relaunch. At analysis time we found that the ledger's unseen-gain fields paired items by an identifier that repeats across families; all unseen results below pair items on identifier and family from item-level files, and no decision in the run depended on those fields.
+
+\section{Results}\label{sec:results}
+
+Unless stated, intervals are 95\% percentile intervals from 2{,}000 replicates of a crossed bootstrap that resamples the five seeds and one common set of evaluation items (shared by all seeds); for transfer, replicates resample families within each skill and then items within families.
+
+\subsection{Efficiency decays}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../figures/fig1_eta.pdf}
+\caption{(a) Learning efficiency $\eta_t$, exam accuracy gained per billed dollar in each cycle; (b) cumulative efficiency since cycle 0. Lines: mean of five seeds; bands: 95\% intervals resampling seeds and exam items. Shows that per-cycle efficiency decays steeply in both conditions. Does not show why it decays, and does not identify a functional form or asymptote.}
+\label{fig:eta}
+\end{figure}
+
+\begin{table}[t]
+\caption{Learning efficiency (exam fraction per billed \$) and exam accuracy by cycle; mean of 5 seeds, 95\% CI.}
+\label{tab:eta}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+cycle & $\eta$, C2 & $\eta$, C4 & exam C2 & exam C4\\
+\midrule
+0 & & & .627 & .627\\
+1 & .327 (.253, .400) & .311 (.244, .380) & .774 & .766\\
+2 & .135 (.094, .184) & .139 (.092, .190) & .836 & .825\\
+3 & .068 (.026, .108) & .064 (.025, .105) & .868 & .853\\
+4 & .043 (.006, .082) & .056 (.011, .104) & .887 & .876\\
+5 & .048 (.013, .084) & .015 ($-$.028, .061) & .909 & .882\\
+6 & .008 ($-$.021, .038) & .026 ($-$.003, .057) & .913 & .893\\
+7 & .007 ($-$.019, .035) & .040 ($-$.012, .088) & .916 & .909\\
+8 & .025 ($-$.007, .058) & .007 ($-$.027, .048) & .928 & .912\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both conditions improve the exam by about 30 points: $+30.1$ (26.3, 34.1) for C2 and $+28.5$ (24.8, 32.4) for C4, with a seed standard deviation of 1.8 points in the final score (Table~\ref{tab:eta}, Figure~\ref{fig:eta}). Half of the gain arrives in cycle~1 and 80\% by cycle~3. From cycle~6 (C2) or cycle~5 (C4), no cycle's efficiency interval excludes zero. Cycle cost is flat (\$0.46 for C2, \$0.42 for C4) while gains shrink, so the marginal cost of an exam point rises from about \$0.03 in cycle~1 to \$0.75 (C2) and \$0.42 (C4) over cycles 6--8. The same shape appears per GPU-hour, per million tokens and per training dollar alone.
+
+The decay is not only a ceiling effect (Figure~\ref{fig:levels}): levels 1 and 2 reach 95--100\% by cycle~2, but level-4 items stand at 0.85 (C2) and 0.79--0.82 (C4) at cycle~8. Fitting exponential-approach, logistic and power-law curves on cycles 1--5 and testing on cycles 6--8, the best form differs by condition (exponential for C2, test RMSE 0.37 points; power law for C4, 0.51) and by seed, and all test errors are below the seed standard deviation of the exam. We therefore claim concave growth with efficiency falling towards zero, and no particular law or asymptote.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig2_levels.pdf}
+\caption{Exam accuracy by skill and difficulty level (75 items per panel) across cycles; lines are means of five seeds, bands are seed-only 95\% intervals (item noise not included). Shows that easy levels saturate within two cycles while hard levels keep improving at a slowing rate. Does not show a significant difference between conditions at any level.}
+\label{fig:levels}
+\end{figure*}
+
+\subsection{The adaptive loop does not beat the plain loop}
+
+\begin{table}[t]
+\caption{C2 minus C4, mean of 5 seeds, 95\% CI.}
+\label{tab:c2c4}
+\small
+\begin{tabular}{lc}
+\toprule
+measure & C2 $-$ C4\\
+\midrule
+exam accuracy, cycle 8 & $+1.6$\pt\ ($-1.1$, $+4.2$)\\
+unseen accuracy, cycle 8 (family CI) & $-0.5$\pt\ ($-3.2$, $+1.8$)\\
+cumulative efficiency ratio $-1$ & $-2.1\%$ ($-11.8\%$, $+8.5\%$)\\
+billed cost per 8-cycle run (seed CI) & $+\$0.28$ ($+0.18$, $+0.38$)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The pre-registered threshold of a $\geq$20\% efficiency gain fails, and its interval excludes 20\% (Table~\ref{tab:c2c4}). C2 led C4 on the exam in every cycle by 0.7 to 2.7 points, but only one of eight per-cycle intervals excludes zero (cycle 5, $+2.7$, uncorrected; Figure~\ref{fig:c2c4}). C2 cost about 8\% more per run: its curriculum moved roughly twice C4's study budget onto level-4 problems, which take longer to generate and train on. At cycle~8 C2 led on level-4 items by $+5.3$ points (algebra) and $+4.0$ (code), an exploratory comparison whose five-seed intervals include zero. Because the gate never rejected (Section~\ref{sec:gate}), the contrast is in effect adaptive versus uniform level allocation.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../figures/fig3_c2_minus_c4.pdf}
+\caption{Exam accuracy of C2 minus C4 by cycle. Blue: mean of five seeds with 95\% interval resampling seeds and items; grey: individual seeds. Shows a small, inconsistent lead for C2 that varies in sign across seeds. Does not show a significant advantage at cycle 8, nor which component of C2 would cause one.}
+\label{fig:c2c4}
+\end{figure}
+
+\subsection{Transfer is small}
+
+\begin{table}[t]
+\caption{Gain on unseen families at cycle 8 over base (0.603), points. Intervals resample seeds, families and items, except the first row (seeds and items only).}
+\label{tab:transfer}
+\small
+\begin{tabular}{lcc}
+\toprule
+ & C2 & C4\\
+\midrule
+pooled, item-level CI & $+2.4$ ($-0.1$, $+5.1$) & $+2.9$ ($+0.5$, $+5.5$)\\
+pooled, family-level CI & ($-2.4$, $+7.3$) & ($-1.4$, $+7.4$)\\
+algebra families & $-1.2$ ($-8.4$, $+5.5$) & $-0.3$ ($-6.1$, $+5.9$)\\
+code families & $+6.1$ ($-0.5$, $+12.7$) & $+6.2$ ($-0.4$, $+12.3$)\\
+transfer gap & 27.7 (21.3, 33.9) & 25.6 (19.7, 31.4)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The pre-registered transfer threshold fails in both conditions under the family-level interval, as the pre-registration anticipated (Table~\ref{tab:transfer}). What transfer exists comes from code: code families gain about 6 points, with item-level intervals excluding zero and family-level intervals just including it. Algebra families net to zero; two of them (coins, ratio) decline by 9 to 15 points in both conditions while one (travel) gains 14 (Figure~\ref{fig:unseen}). Dropping any single family leaves the pooled estimate between $+1.3$ and $+3.8$ points. Unseen accuracy is flat after cycle~1 (0.631 at cycle~1, 0.628 at cycle~8 for C2): cycles 2--8 add about 15 exam points and no unseen points, so the transfer gap widens with every cycle.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../figures/fig4_unseen_families.pdf}
+\caption{Gain of each unseen family (80 items per family; 10 per level) at cycle 8 over base; dots are means of five seeds, bars are seed-only 95\% intervals (item noise not included). Shows that transfer is uneven: several code families gain, two algebra families lose. Does not show a reliable pooled gain; the family-level interval in Table~\ref{tab:transfer} includes zero.}
+\label{fig:unseen}
+\end{figure}
+
+\subsection{Anchors and retention}
+
+About 30 points of in-distribution gain did not move either public benchmark detectably (Table~\ref{tab:anchors}); with 200 items each, changes of 4 to 5 points cannot be excluded. Retention, the development score relative to the model accepted at cycle~1, was 1.17 (1.13, 1.22) for C2 and 1.15 (1.12, 1.19) for C4 at cycle~8, passing the pre-registered 95\% threshold. Because it is measured on the families being practised, rising accuracy makes it easy to pass, and it says nothing about forgetting elsewhere.
+
+\begin{table}[t]
+\caption{Change from base to cycle 8 on public anchors (200 items each), points, 95\% CI.}
+\label{tab:anchors}
+\small
+\begin{tabular}{lcc}
+\toprule
+ & C2 & C4\\
+\midrule
+GSM8K (base 0.730) & $-0.1$ ($-4.3$, $+4.3$) & $-0.8$ ($-5.4$, $+3.6$)\\
+MBPP (base 0.495) & $+2.0$ ($-2.1$, $+6.3$) & $-0.2$ ($-4.3$, $+4.0$)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The gate never fired}\label{sec:gate}
+
+In 40 decisions across five seeds the gate never rejected. The largest development-set drop against the last accepted adapter was 1.3 points; no candidate dropped by more than 2 points, and no interval lay wholly below zero. The median interval half-width was 2.0 points, against a pre-registered detection limit of about 2.5 to 3.5 points. C4, which has no gate, also showed no drop in the seed mean between consecutive cycles. The finding is about the recipe, not the gate: retraining from base on a stratified, capped pool of verified traces did not produce regressions the gate could see. The gate's value under regression, and its cost when it fires, remain untested.
+
+\subsection{What the study cost}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../figures/fig5_frontier.pdf}
+\caption{Exam accuracy against cumulative billed dollars per 8-cycle run (cycles 0 to 8). Dots: mean of five seeds; vertical bars: 95\% intervals resampling seeds and items; horizontal positions are seed means without intervals. Shows the cost of each additional point rising as cycles proceed. Does not include the pilot, smoke test or project-level overheads beyond the main-run pods.}
+\label{fig:frontier}
+\end{figure}
+
+Each 8-cycle run cost \$3.83 (C2) and \$3.54 (C4) billed, including its share of base evaluation (Figure~\ref{fig:frontier}). Cycles 6--8 took 36\% of each run's dollars and delivered 6\% (C2) and 10\% (C4) of the exam gain. Evaluation of the three 600-item sets made up about a third of each cycle's cost. The whole project cost \$42.77 billed: pilot \$2.75, smoke test \$2.00, and main-run pods \$38.02, which includes two stopped launches, setup, extraction and idle time. The runner-logged cost of the ten completed main runs was \$30.46.
+
+\section{Discussion}
+
+\textbf{Why efficiency decays.} Three observations point to the generator rather than the learner as the binding constraint. The study pass rate rises from 59\% at cycle~1 to 86\% (C2) and 90\% (C4) by cycle~8, so most new traces solve problems the model already solves. The pool cap binds from cycle~2, so later cycles retrain on a fixed-size sample of an increasingly redundant pool. Evaluation is a fixed cost, so efficiency falls faster than gains. None of these was isolated experimentally; attributing saturation to its causes needs ablations this study did not run.
+
+\textbf{The null comparison.} A failure-weighted curriculum moves budget to hard problems and may help there slightly, but not enough to change total efficiency, and it costs more per cycle. A gate tuned to catch drops of several points is inert under a recipe that does not produce them; it would add cost only in the regime where it matters, which this study did not reach.
+
+\textbf{Transfer.} Verifier-filtered self-training on a synthetic generator mainly teaches the generator. The code-family gain suggests some reusable list-manipulation skill; the algebra declines suggest that template-specific habits can hurt related problems.
+
+\textbf{Reporting self-improvement.} Our practical recommendation is to report cost per unit of improvement and its trajectory, not only the endpoint; to report transfer as co-primary; and to expect decay unless a mechanism brings genuinely new problems into the loop.
+
+\section{Limitations}
+
+\emph{Single model scale.} One 1.5B instruction-tuned model, LoRA only; larger models, full fine-tuning or reinforcement learning may behave differently. \emph{Synthetic benchmark.} Both skills come from procedural generators with deterministic verifiers, and the unseen families are close relatives of the practised ones; behaviour on natural task distributions is not established. \emph{No C3, so no gate-versus-curriculum attribution.} There is no budget-matched fixed-curriculum condition and no gate-only arm; with a gate that never fired, this run cannot say how either mechanism behaves under regression. \emph{Short horizon.} Eight cycles and five seeds; late-cycle efficiency is indistinguishable from zero, and a longer run could show further plateau or slow drift. \emph{Budget change.} The cap was raised mid-run (documented with what had been observed), and dollar figures reflect one provider's pricing for one GPU type. \emph{Small anchors.} With 200 items each, drops of up to 4--5 points on public benchmarks cannot be excluded. \emph{No independent reimplementation.} The same codebase produced the data and the analysis; one reporting defect was found and corrected (Section~\ref{sec:prereg}), and others may remain.
+
+\section{Conclusion}
+
+Under a hard budget, a small model trained on its own verified solutions improved quickly on what it practised and barely elsewhere, and each additional point cost more than the last. An adaptive curriculum with a regression gate was no more efficient than plain iteration, and the gate was never needed. These are negative results for the hypothesis that such loops compound, and a protocol for checking whether a loop compounds, for about forty dollars.
+
+\section*{Disclosure of AI Use}
+% Required by the TIME 2027 call. Authors: confirm or edit before submission.
+An AI coding assistant was used to write and run the training, evaluation and analysis code, to draw the figures, and to draft and edit the manuscript text. The authors specified the study design and pre-registration, reviewed the code, results and text, and take full responsibility for the content. No AI system is listed as an author.
+
+\section*{Reproducibility}
+The pre-registration with amendments, configurations, hash-chained ledgers, item-level evaluation files and analysis code will be released on acceptance.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

@@ -2,6 +2,10 @@
 
 Newest first. Numbers come from the ledgers under `runs/`; if this file and a ledger disagree, the ledger is right.
 
+## 2026-12-23 (TIME 2027 manuscript in the ACM template)
+
+Manuscript ported to `docs/paper/time2027/main.tex` with `acmart` options `sigconf,anonymous,review`, as the TIME 2027 call recommends (long papers: 8 pages of content plus references and appendix, at most 12; double-blind; AI-use disclosure required; due January 4, 2027 AoE). Built PDF: 7 pages including references. Five figures drawn by `scripts/figures.py` from the saved analysis files only; captions state what each shows and does not. Exam-by-level curves added to the analysis output for Figure 2 (no other output changed). Every reference checked against its arXiv record; nine titles or author lists corrected from the earlier draft. The Markdown draft is replaced by the LaTeX source. Cost labels: billed all-in $42.77, runner-logged main $30.46, overage not attributable to extraction alone.
+
 ## 2026-12-23 (item-level analysis, billed spend, manuscript draft)
 
 Exact billed spend from the RunPod billing API: $42.77 (pilot $2.75, smoke $2.00, main-run pods $38.02 including the two stopped seed-0 launches, setup, extraction and idle time), $0.77 over the about-$42 cap. Runner-logged cost of the ten completed main runs: $30.46. Per-cycle dollars now scale runner cost by 38.02 / 30.46.

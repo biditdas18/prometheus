@@ -34,3 +34,12 @@ data/raw/
 runs/**
 !runs/**/
 !runs/**/ledger.jsonl
+
+# LaTeX intermediates
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
