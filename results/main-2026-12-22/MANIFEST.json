@@ -1,0 +1,32 @@
+[
+  {
+    "seed": 0,
+    "archive": "main_seed0_full_results.tgz",
+    "bytes": 1103408507,
+    "sha256_sidecar": "45792978c6b5ed9d6b15064e4cbf6f94567068eb6102bbf3dbd951dc63859ae9  main_seed0_full_results.tgz"
+  },
+  {
+    "seed": 1,
+    "archive": "main_seed1_results.tgz",
+    "bytes": 1103393141,
+    "sha256_sidecar": "0e6fbf0c292814761a8f90474340510b7dec7aaf2266056b36327757a0ebd83f  main_seed1_results.tgz"
+  },
+  {
+    "seed": 2,
+    "archive": "main_seed2_results.tgz",
+    "bytes": 1103463530,
+    "sha256_sidecar": "e5d28af1efb8af4d79cac613b1a4ef4a3082f17f46139aa5ea6a25d87a87c988  main_seed2_results.tgz"
+  },
+  {
+    "seed": 3,
+    "archive": "main_seed3_results.tgz",
+    "bytes": 1102950985,
+    "sha256_sidecar": "c3dc9443c1ba678d8d33a506e5bb8af211a3362fca23e4789bd4416dcb4a2d38  main_seed3_results.tgz"
+  },
+  {
+    "seed": 4,
+    "archive": "main_seed4_results.tgz",
+    "bytes": 1103121441,
+    "sha256_sidecar": "b8c43875e4e88aa7ea087a884d9715cd9003e9ee7fec94b24125d90c92dd969f  main_seed4_results.tgz"
+  }
+]

@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><title>PROMETHEUS Experiment Design Reference</title>
+<style>body{font-family:-apple-system,Segoe UI,sans-serif;margin:32px;color:#1a1a2e;background:#fafafa}h1{font-size:24px}h2{font-size:17px;margin-top:28px}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #ddd;padding:8px 10px;text-align:left;font-size:14px;vertical-align:top}th{background:#eef2ff}.box{display:inline-block;border:2px solid #4361ee;border-radius:10px;padding:10px 14px;margin:4px;background:#fff;font-size:14px;text-align:center}.arrow{display:inline-block;font-size:20px;color:#4361ee;vertical-align:middle}.flow{text-align:center;margin:16px 0}.c2{border-color:#7209b7}.c4{border-color:#2a9d8f}.note{color:#555;font-size:13px}</style></head><body>
+<h1>PROMETHEUS Phase I — Experiment Design Reference</h1>
+<p class="note">As of Dec 22, 2026, main run launched. Question: does AI learning efficiency improve across self-training cycles under a fixed dollar budget, and does system machinery (gate + curriculum) beat the plain loop?</p>
+<h2>Architecture — one cycle</h2>
+<div class="flow">
+<span class="box">Base model<br>Qwen2.5-1.5B-Instruct<br>(frozen, retrain from base each cycle)</span><span class="arrow">→</span>
+<span class="box">Attempt 800 fresh problems<br>400 algebra + 400 code<br>4 attempts, temp 0.7</span><span class="arrow">→</span>
+<span class="box">Verify<br>exact checker / sandbox tests<br>keep correct traces, max 2/problem</span><span class="arrow">→</span>
+<span class="box">Pool<br>accumulated, cap 1,500<br>stratified skill/level</span><span class="arrow">→</span>
+<span class="box">Train LoRA<br>r=16, lr 1e-4, 2 epochs<br>completion only</span><span class="arrow">→</span>
+<span class="box">Evaluate<br>sealed exam 600, unseen 8+ families/skill,<br>dev 600, GSM8K/MBPP anchors pre/post</span>
+</div>
+<div class="flow">
+<span class="box c2"><b>C2 full system</b><br>Gate: reject + rollback + quarantine if dev drop &gt;2.0 pts AND bootstrap 95% excludes 0<br>Curriculum: next-cycle levels by failure rate, 10% floor<br>Retention vs cycle 1</span>
+<span class="box c4"><b>C4 plain control</b><br>No gate, accept always<br>Uniform levels<br>Same attempts, pool, training</span>
+<span class="box"><b>C0</b> frozen base<br>measured cycle 0 and 8<br><b>C3</b> fixed curriculum — cut Dec 19</span>
+</div>
+<h2>Design</h2>
+<table><tr><th>Item</th><th>Decision</th></tr>
+<tr><td>Model</td><td>Qwen2.5-1.5B-Instruct only</td></tr>
+<tr><td>Conditions</td><td>C0 frozen, C2 full system, C4 plain rejection fine-tuning. C3 fixed-curriculum cut to protect seed count under cap</td></tr>
+<tr><td>Seeds / cycles</td><td>5 seeds (0-4) paired, 8 cycles each condition, 16 cycles per pod</td></tr>
+<tr><td>Skills</td><td>Algebra + code, levels 1-4, disjoint study/dev/exam/unseen families</td></tr>
+<tr><td>Primary measures</td><td>Practised gain per dollar (eta_t saturation curve), transfer to unseen families (co-primary), C2 vs C4 separation</td></tr>
+<tr><td>Expectation</td><td>Pilot: practised gains level off by cycle 3, transfer near zero. Honest measurement, null is publishable</td></tr>
+<tr><td>Compute</td><td>5 Secure Cloud RTX 4090 pods in parallel, $0.89/hr, Mac off</td></tr>
+<tr><td>Budget</td><td>Originally $35 hard cap. Measured $6.74/pod vs $5 cap, raised to ~$42 Dec 22, dated amendment drafted, to commit before analysis. Prior billed ~$6.14</td></tr>
+<tr><td>Archive rule</td><td>Full archive with weights, sha256-verified before terminating any pod. Zero pods charging verified</td></tr>
+<tr><td>Venue</td><td>TIME 2027, submit Jan 4, 2027 11:59pm AoE, anonymised, no repo link, no arXiv before Feb 1</td></tr>
+</table>
+<h2>Decision log</h2>
+<table><tr><th>Date</th><th>Decision</th><th>Why</th></tr>
+<tr><td>Dec 15</td><td>Reframe to honest saturation measurement</td><td>Loop not novel, theory predicts saturation</td></tr>
+<tr><td>Dec 19</td><td>Pre-registration approved, C3 cut, $35 cap</td><td>Cut condition before seeds; costing from pilot ledger</td></tr>
+<tr><td>Dec 22</td><td>Amendment 1: gate rule, curriculum, pool, retention</td><td>Replace build defaults before main data</td></tr>
+<tr><td>Dec 22</td><td>Smoke extraction counted failed</td><td>Weights archive lost on termination, seed 999 excluded</td></tr>
+<tr><td>Dec 22</td><td>Dev item swap 300017 to 300075</td><td>Duplicate prompt exam/dev at main scale, amendment note</td></tr>
+<tr><td>Dec 22</td><td>Cap raised $35 to ~$42, all 5 seeds launched</td><td>Measured cycle cost above smoke projection; design integrity over cap</td></tr>
+</table>
+<p class="note">Limitation: without C3, a C2 advantage cannot be attributed to gate vs curriculum. Stated in paper, follow-up ablation if reviewers ask.</p>
+</body></html>
